@@ -5,6 +5,7 @@ import { RoomSheet } from "../forms";
 import { Icon, daysTo, fmtDate, go, inr, inrShort, today, when } from "../ui";
 import { EventCard } from "./Events";
 import { gf } from "./Guests";
+import { planView } from "./Todo";
 import { RoomGrid } from "./Stay";
 
 type Todo = { n: number | string; text: string; to: () => void };
@@ -21,13 +22,14 @@ export function Dashboard() {
   const weekOut = new Date(Date.now() + 7 * 864e5).toLocaleDateString("en-CA");
   const dueSoon = bookings.filter((b) => pendingOf(b) > 0 && b.due_date && b.due_date <= weekOut);
   const unsent = upcoming.map((e) => ({ e, n: event_guests.filter((x) => x.event_id === e.id && !x.sent && db.value.guests.find((g) => g.id === x.guest_id)?.phone).length })).filter((x) => x.n > 0);
-  const openTasks = tasks.filter((t) => !t.done && upcoming.some((e) => e.id === t.event_id));
+  const openTasks = tasks.filter((t) => !t.done);
+  const lateTasks = openTasks.filter((t) => t.due_date && t.due_date < today());
   const todos: Todo[] = [
     waiting.length && { n: waiting.length, text: "haven't replied", to: () => { gf.value = { rsvp: "pending", side: "all", noRoom: false }; go("/guests"); } },
     noRoom.length && { n: noRoom.length, text: "confirmed, no room yet", to: () => { gf.value = { rsvp: "yes", side: "all", noRoom: true }; go("/guests"); } },
     dueSoon.length && { n: dueSoon.length, text: `payments due by ${fmtDate(weekOut)} · ${inr(dueSoon.reduce((n, b) => n + pendingOf(b), 0))}`, to: () => go("/bookings") },
     ...unsent.slice(0, 2).map(({ e, n }) => ({ n, text: `invites to send for ${e.name}`, to: () => go("/events/" + e.id) })),
-    openTasks.length && { n: openTasks.length, text: "tasks open", to: () => go("/events/" + openTasks[0].event_id) },
+    openTasks.length && { n: openTasks.length, text: lateTasks.length ? `tasks open, ${lateTasks.length} overdue` : "tasks open", to: () => { planView.value = "todo"; go("/events"); } },
   ].filter(Boolean) as Todo[];
 
   const live = bookings.filter((b) => b.status !== "cancelled");

@@ -71,6 +71,51 @@ export async function save<T extends { id: string }>(t: Table, row: T) {
   if (sb) { const { error } = await sb.from(t).upsert(row); if (error) say(error.message); }
 }
 
+export async function saveMany<T extends { id: string }>(t: Table, rows: T[]) {
+  if (!rows.length) return;
+  const have = new Map((db.value[t] as { id: string }[]).map((r) => [r.id, r]));
+  for (const r of rows) have.set(r.id, r);
+  db.value = { ...db.value, [t]: [...have.values()] } as DB; persist();
+  if (sb) { const { error } = await sb.from(t).upsert(rows); if (error) say(error.message); }
+}
+
+/** Parses CSV text (quoted fields, commas and newlines inside quotes) into rows of cells. */
+export function parseCSV(text: string): string[][] {
+  const out: string[][] = []; let row: string[] = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); cell = ""; if (row.some((x) => x.trim())) out.push(row); row = []; }
+    else cell += c;
+  }
+  row.push(cell); if (row.some((x) => x.trim())) out.push(row);
+  return out;
+}
+
+/** Imports guests from CSV with columns Name, Phone, Side, Group, People, Coming, Food, Notes (same as the CSV export). Skips names already present. */
+export async function importGuestsCSV(text: string): Promise<{ added: number; skipped: number }> {
+  const [head, ...rows] = parseCSV(text.replace(/^﻿/, ""));
+  const col = (n: string) => head.findIndex((h) => h.trim().toLowerCase() === n);
+  const ix = { name: col("name"), phone: col("phone"), side: col("side"), grp: col("group"), count: col("people"), rsvp: col("coming"), diet: col("food"), notes: col("notes") };
+  if (ix.name < 0) throw new Error("CSV needs a Name column");
+  const have = new Set(db.value.guests.map((g) => g.name.trim().toLowerCase()));
+  const pick = <T extends string>(v: string, ok: T[], d: T) => (ok.includes(v.trim().toLowerCase() as T) ? (v.trim().toLowerCase() as T) : d);
+  const fresh: Guest[] = [];
+  for (const r of rows) {
+    const get = (i: number) => (i >= 0 ? (r[i] ?? "").trim() : "");
+    const name = get(ix.name);
+    if (!name || have.has(name.toLowerCase())) continue;
+    have.add(name.toLowerCase());
+    const coming = get(ix.rsvp).toLowerCase();
+    fresh.push({ id: uid(), name, phone: get(ix.phone), side: pick(get(ix.side), ["bride", "groom", "both"], "both"), grp: get(ix.grp), count: Math.max(1, parseInt(get(ix.count), 10) || 1),
+      rsvp: coming === "coming" ? "yes" : pick(coming, ["yes", "no", "maybe", "pending"], "pending"), diet: pick(get(ix.diet), ["veg", "nonveg", "jain"], "veg"), room_id: null, notes: get(ix.notes) });
+  }
+  await saveMany("guests", fresh);
+  return { added: fresh.length, skipped: rows.length - fresh.length };
+}
+
 /** Mirrors the SQL foreign keys (cascade / set null) on local state. */
 export async function remove(t: Table, id: string) {
   const s = { ...db.value, [t]: (db.value[t] as { id: string }[]).filter((r) => r.id !== id) } as DB;

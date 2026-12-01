@@ -34,6 +34,9 @@ create table if not exists payments (
 create table if not exists tasks (
   id uuid primary key, event_id uuid not null references events(id) on delete cascade,
   text text not null, assignee text not null default '', done boolean not null default false);
+alter table tasks alter column event_id drop not null;  -- general tasks have no event
+alter table tasks add column if not exists due_date text not null default '';
+alter table tasks add column if not exists note text not null default '';
 create table if not exists settings (id text primary key, value text not null default '');
 
 -- Access: a signed-in user can read/write only after joining with the family code.

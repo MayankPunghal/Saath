@@ -2,7 +2,8 @@ import { useState } from "preact/hooks";
 import { db, events, heads, inviteText, invitedTo, paidOf, pendingOf, remove, save, uid, waUrl } from "../store";
 import type { Booking, Event } from "../types";
 import { BookingSheet, EventSheet, kindName, rsvpLabel, rsvpTone } from "../forms";
-import { Avatar, Empty, Fab, Icon, Pill, Progress, back, daysTo, fmtDate, fmtTime, go, inr, when } from "../ui";
+import { Avatar, Empty, Fab, Icon, Pill, Progress, Seg, back, daysTo, fmtDate, fmtTime, go, inr, when } from "../ui";
+import { Todo, planView } from "./Todo";
 
 export const evMoney = (id: string) => {
   const bs = db.value.bookings.filter((b) => b.event_id === id && b.status !== "cancelled");
@@ -27,11 +28,15 @@ export function EventCard({ e }: { e: Event }) {
 
 export function Events() {
   const [sheet, setSheet] = useState(false);
+  const v = planView.value;
   return (
     <div class="page">
-      <div class="top"><h1>Events</h1></div>
-      {events.value.length === 0 ? <Empty title="No events yet" hint="Tap + to add Mehendi, Haldi, Sangeet, the wedding." /> : events.value.map((e) => <EventCard key={e.id} e={e} />)}
-      <Fab label="Add event" onClick={() => setSheet(true)} />
+      <div class="top"><h1>{v === "todo" ? "To do" : "Events"}</h1></div>
+      <div style={{ marginBottom: 14 }}><Seg value={v} options={[["events", "Events"], ["todo", "To do"]]} onChange={(x) => (planView.value = x)} /></div>
+      {v === "todo" ? <Todo /> : <>
+        {events.value.length === 0 ? <Empty title="No events yet" hint="Tap + to add Mehendi, Haldi, Sangeet, the wedding." /> : events.value.map((e) => <EventCard key={e.id} e={e} />)}
+        <Fab label="Add event" onClick={() => setSheet(true)} />
+      </>}
       {sheet && <EventSheet onClose={() => setSheet(false)} />}
     </div>
   );
