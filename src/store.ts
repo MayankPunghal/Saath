@@ -105,7 +105,7 @@ export const invitedTo = (eventId: string) => {
 export const occupants = (roomId: string) => db.value.guests.filter((g) => g.room_id === roomId);
 
 // ───────── WhatsApp invite ─────────
-export const DEFAULT_INVITE = "Namaste {name}, you are warmly invited to {event} on {when} at {venue}. Please let us know if you can come. {couple}";
+export const DEFAULT_INVITE = "Namaste {name}, the {event} function is set to start on {when} at {venue}. Please come and join us in celebrating the same. {couple}";
 export function inviteText(g: Guest, e: Event, tpl?: string): string {
   const when = [e.date && new Date(e.date + "T00:00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }), e.start_time && fmtT(e.start_time)].filter(Boolean).join(", ");
   const v: Record<string, string> = { name: g.name, event: e.name, when, venue: e.venue, couple: setting("title") ? "- " + setting("title") : "" };
