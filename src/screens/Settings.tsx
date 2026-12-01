@@ -1,6 +1,6 @@
 import { signal } from "@preact/signals";
 import { useState } from "preact/hooks";
-import { DEFAULT_INVITE, cloud, exportGuestsCSV, importGuestsCSV, exportJSON, familyCode, say, session, setSetting, setting, signOut } from "../store";
+import { DEFAULT_INVITE, cloud, exportGuestsCSV, exportJSON, familyCode, say, session, setSetting, setting, signOut } from "../store";
 import { Field, Icon, Seg, getTheme, setTheme } from "../ui";
 
 // Chrome / Edge / Android fire this when the app can be installed; keep it for the Install button.
@@ -39,7 +39,6 @@ export function Settings() {
 
       <div class="sect"><h2>Backup</h2></div>
       <div class="actions"><button class="btn ghost small" onClick={exportGuestsCSV}><Icon n="download" size={18} />Guests (CSV)</button><button class="btn ghost small" onClick={exportJSON}><Icon n="download" size={18} />Everything (JSON)</button></div>
-      <label class="btn ghost small" style={{ cursor: "pointer" }}><Icon n="add" size={18} />Import guests (CSV)<input type="file" accept=".csv,text/csv" hidden onChange={async (e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (!f) return; try { const r = await importGuestsCSV(await f.text()); say(r.added + " guests added" + (r.skipped ? ", " + r.skipped + " already there" : "")); } catch (x) { say((x as Error).message); } }} /></label>
 
       {cloud && <>
         <div class="sect"><h2>Account</h2></div>
