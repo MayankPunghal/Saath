@@ -35,7 +35,7 @@ export function Settings() {
       <div class="sect"><h2>WhatsApp invite</h2></div>
       <div class="card set">
       <Field label="Message"><textarea rows={4} value={msg} onInput={(e) => setMsg(e.currentTarget.value)} onBlur={() => { const v = msg.trim() === DEFAULT_INVITE ? "" : msg.trim(); v !== setting("invite_msg") && put("invite_msg", v); }} /></Field>
-      <p class="muted small" style={{ margin: "-6px 2px 12px" }}>Words in {"{ }"} are filled in for each guest: {"{name} {event} {when} {venue} {couple}"}</p>
+      <p class="muted small" style={{ margin: "-6px 2px 12px" }}>Words in {"{ }"} are filled in for each guest: {"{name}, {event}, {when} (start time), {date}, {venue}, {couple}"}</p>
       {sample && <div class="preview"><div class="muted small">Preview for {sample.g.name}</div><p>{inviteText(sample.g, sample.e, msg)}</p></div>}
       </div>
 

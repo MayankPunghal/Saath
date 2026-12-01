@@ -73,8 +73,10 @@ export const uid = () => crypto.randomUUID();
 export async function save<T extends { id: string }>(t: Table, row: T) {
   const rows = db.value[t] as { id: string }[];
   const next = rows.some((r) => r.id === row.id) ? rows.map((r) => (r.id === row.id ? row : r)) : [...rows, row];
+  const before = db.value;
   db.value = { ...db.value, [t]: next } as DB; persist();
-  if (sb) { const { error } = await sb.from(t).upsert(row); if (error) say(error.message); }
+  // Undo the optimistic change if the server refused it, so the screen never shows unsaved data.
+  if (sb) { const { error } = await sb.from(t).upsert(row); if (error) { db.value = before; persist(); say("Not saved: " + error.message); } }
 }
 
 /** Mirrors the SQL foreign keys (cascade / set null) on local state. */
@@ -125,10 +127,10 @@ export const stayDays = computed(() => [...new Set([...db.value.events.map((e) =
 export const defaultDay = () => { const d = stayDays.value, t = new Date().toLocaleDateString("en-CA"); return !d.length ? "" : t >= d[0] && t <= d[d.length - 1] ? t : d[0]; };
 
 // ───────── WhatsApp invite ─────────
-export const DEFAULT_INVITE = "Namaste {name}, the {event} function is set to start on {when} at {venue}. Please come and join us in celebrating the same. {couple}";
+export const DEFAULT_INVITE = "Namaste {name}, the {event} function is set to start at {when} at {venue}. Please come and join us in celebrating the same. {couple}";
 export function inviteText(g: Guest, e: Event, tpl?: string): string {
-  const when = [e.date && new Date(e.date + "T00:00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }), e.start_time && fmtT(e.start_time)].filter(Boolean).join(", ");
-  const v: Record<string, string> = { name: g.name, event: e.name, when, venue: e.venue, couple: setting("title") ? "- " + setting("title") : "" };
+  const when = e.start_time ? fmtT(e.start_time) : "", date = e.date ? new Date(e.date + "T00:00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }) : "";
+  const v: Record<string, string> = { name: g.name, event: e.name, when, date, venue: e.venue, couple: setting("title") ? "- " + setting("title") : "" };
   return (tpl || setting("invite_msg") || DEFAULT_INVITE).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "").replace(/ (at|on) (?=[.,]|\s|$)/g, " ").replace(/\s+([.,])/g, "$1").replace(/\s{2,}/g, " ").trim();
 }
 const fmtT = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };

@@ -1,10 +1,8 @@
-import { useState } from "preact/hooks";
 import { db, events, heads, pendingOf, ready, setting, staysOn } from "../store";
-import type { Room } from "../types";
-import { RoomSheet } from "../forms";
-import { Icon, daysTo, go, today } from "../ui";
+import { stayText } from "../forms";
+import { Avatar, Icon, daysTo, fmtTime, go, today } from "../ui";
 import { gf } from "./Guests";
-import { DayChips, RoomGrid, shownDay } from "./Stay";
+import { shownDay } from "./Stay";
 import { Agenda } from "./Events";
 import { planView } from "./Todo";
 
@@ -16,16 +14,46 @@ const rangeLabel = (a: string, b: string) => {
   if (a === b) return d(a).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
   return m(a) === m(b) ? `${d(a).getDate()} – ${d(b).getDate()} ${m(b)} ${d(b).getFullYear()}` : `${d(a).getDate()} ${m(a)} – ${d(b).getDate()} ${m(b)} ${d(b).getFullYear()}`;
 };
+const dayShort = (s: string) => new Date(s + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+const people = (n: number) => (n === 1 ? "1 person" : `${n} people`);
 
-/** Segmented bar: each segment is a share of the whole; the counts beside it carry the meaning, not the colour. */
-function Split({ parts }: { parts: [number, string][] }) {
-  const total = parts.reduce((n, [v]) => n + v, 0);
-  return <div class="split" aria-hidden="true">{total > 0 && parts.filter(([v]) => v > 0).map(([v, c]) => <i style={{ flex: v, background: c }} />)}</div>;
+/** Who has a bed: everyone expected (not a "No") counts, so it works before RSVPs come in. */
+function Rooms() {
+  const { guests: gs, rooms } = db.value;
+  const expected = gs.filter((g) => g.rsvp !== "no");
+  const roomed = expected.filter((g) => g.room_id), waiting = expected.filter((g) => !g.room_id).sort((a, b) => b.count - a.count);
+  const have = heads(roomed), need = heads(waiting), total = have + need;
+  const night = shownDay(), beds = rooms.reduce((n, r) => n + r.beds, 0);
+  const free = beds - heads(gs.filter((g) => g.room_id && staysOn(g, night)));
+  const showNeed = () => { gf.value = { rsvp: "all", side: "all", noRoom: true }; go("/guests"); };
+
+  if (!rooms.length) return (
+    <div class="card acc">
+      <p class="muted">No rooms yet. Add them to see who has a place to stay.</p>
+      <button class="btn small" onClick={() => go("/stay")}><Icon n="bed" size={18} />Add rooms</button>
+    </div>
+  );
+  return (
+    <div class="card acc">
+      <div class="stats">
+        <div><b>{have}</b><span>have a room</span></div>
+        <div class={need ? "need" : ""}><b>{need}</b><span>{need ? "still need one" : "all placed"}</span></div>
+      </div>
+      <div class="split" aria-hidden="true">{total > 0 && <><i style={{ flex: have, background: "var(--ok)" }} /><i style={{ flex: need, background: "var(--warn)" }} /></>}</div>
+      <p class="muted small">{people(total)} expected · {Math.max(0, free)} of {beds} beds free{night && ` ${night === today() ? "tonight" : "on " + dayShort(night)}`}{free < 0 && ` · ${-free} too many`}</p>
+      {waiting.length > 0 && <div class="acc-list">
+        {waiting.slice(0, 4).map((g) => <button class="row" key={g.id} onClick={showNeed}><Avatar name={g.name} size={32} /><span class="grow ellipsis">{g.name}</span><span class="muted small">{[people(g.count), stayText(g)].filter(Boolean).join(" · ")}</span></button>)}
+      </div>}
+      <div class="acc-foot">
+        {waiting.length > 4 && <button class="link" onClick={showNeed}>All {waiting.length} without a room</button>}
+        <button class="btn small soft" onClick={() => go("/stay")}>{need ? "Give rooms" : "Open rooms"}</button>
+      </div>
+    </div>
+  );
 }
 
 export function Dashboard() {
-  const [room, setRoom] = useState<Room | undefined>();
-  const { guests: gs, rooms, bookings, tasks, event_guests } = db.value;
+  const { guests: gs, bookings, tasks, event_guests } = db.value;
   const now = today();
   const upcoming = events.value.filter((e) => !e.date || e.date >= now);
   const dated = upcoming.filter((e) => e.date);
@@ -35,7 +63,6 @@ export function Dashboard() {
 
   // Needs attention, most urgent first.
   const waiting = gs.filter((g) => g.rsvp === "pending");
-  const noRoom = rooms.length ? gs.filter((g) => g.rsvp === "yes" && !g.room_id) : [];
   const weekOut = new Date(Date.now() + 7 * 864e5).toLocaleDateString("en-CA");
   const owing = bookings.filter((b) => pendingOf(b) > 0 && b.due_date);
   const late = owing.filter((b) => b.due_date < now), soon = owing.filter((b) => b.due_date >= now && b.due_date <= weekOut);
@@ -48,13 +75,10 @@ export function Dashboard() {
     soon.length && { n: soon.length, tone: "warn", text: soon.length === 1 ? "payment due this week" : "payments due this week", to: () => go("/bookings") },
     ...unsent.slice(0, 2).map(({ e, n }) => ({ n, tone: "" as const, text: `invites to send for ${e.name}`, to: () => go("/events/" + e.id) })),
     waiting.length && { n: waiting.length, tone: "", text: waiting.length === 1 ? "guest hasn't replied" : "guests haven't replied", to: () => { gf.value = { rsvp: "pending", side: "all", noRoom: false }; go("/guests"); } },
-    noRoom.length && { n: noRoom.length, tone: "", text: "confirmed, no room yet", to: () => { gf.value = { rsvp: "yes", side: "all", noRoom: true }; go("/guests"); } },
     open.length - lateTasks.length > 0 && { n: open.length - lateTasks.length, tone: "", text: "tasks to do", to: toTasks },
   ].filter(Boolean) as Todo[];
 
-  const by = (r: string) => heads(gs.filter((g) => g.rsvp === r));
-  const night = shownDay(), stayers = gs.filter((g) => g.room_id && staysOn(g, night));
-  const beds = rooms.reduce((n, r) => n + r.beds, 0), used = heads(stayers);
+  const inv = next ? event_guests.filter((x) => x.event_id === next.id) : [];
   const fresh = ready.value && gs.length === 0 && events.value.length === 0;
 
   if (!ready.value) return <div class="page" aria-busy="true"><div class="skel" style={{ width: "60%", height: 30 }} /><div class="skel" style={{ width: "40%", height: 16, margin: "10px 0 28px" }} /><div class="skel" style={{ height: 150 }} /><div class="skel" style={{ height: 200, marginTop: 16 }} /></div>;
@@ -70,33 +94,22 @@ export function Dashboard() {
           {[["Add your guests", "/guests", "people"], ["Add the events", "/events", "event"], ["Add rooms for guests to stay", "/stay", "bed"]].map(([t, to, ic]) => <button class="row" onClick={() => go(to)}><Icon n={ic} /><span class="grow name">{t}</span><Icon n="chevron" size={20} /></button>)}
         </div>
       ) : <>
+        {next && <button class="card next" onClick={() => go("/events/" + next.id)}>
+          <span class="eyebrow">{next.date === now ? "Today" : "Next up"}</span>
+          <h3>{next.name}</h3>
+          <p class="muted">{[dayShort(next.date), next.start_time && fmtTime(next.start_time), next.venue].filter(Boolean).join(" · ")}</p>
+          {inv.length > 0 && <p class="small">{inv.filter((x) => x.sent).length} of {inv.length} invites sent</p>}
+        </button>}
+
+        <div class="sect"><h2>Rooms</h2></div>
+        <Rooms />
+
         <div class="sect"><h2>Needs attention</h2></div>
         {todos.length === 0 ? <div class="list"><div class="row muted"><Icon n="check" />All caught up</div></div> :
           <div class="list">{todos.slice(0, 6).map((t) => <button class="row todo" onClick={t.to}><span class={"n " + t.tone}>{t.n}</span><span class="grow">{t.text}</span><Icon n="chevron" size={20} /></button>)}</div>}
 
-        {upcoming.length > 0 && <><div class="sect"><h2>Schedule</h2><button class="link" onClick={() => go("/events")}>All events</button></div><Agenda list={upcoming} /></>}
-
-        <div class="sect"><h2>Progress</h2></div>
-        <div class="list">
-          <button class="row prog" onClick={() => go("/guests")}>
-            <div class="grow">
-              <div class="line"><span class="name">Guests</span><span class="muted small">{by("yes")} of {heads(gs.filter((g) => g.rsvp !== "no"))} coming</span></div>
-              <Split parts={[[by("yes"), "var(--ok)"], [by("maybe"), "var(--gold)"], [by("pending"), "var(--line)"]]} />
-              <div class="muted small">{by("yes")} coming · {by("maybe")} maybe · {by("pending")} waiting{by("no") > 0 && ` · ${by("no")} no`}</div>
-            </div>
-          </button>
-          {rooms.length > 0 && <button class="row prog" onClick={() => go("/stay")}>
-            <div class="grow">
-              <div class="line"><span class="name">Rooms</span><span class="muted small">{used} of {beds} beds</span></div>
-              <Split parts={[[used, "var(--accent)"], [Math.max(0, beds - used), "var(--line)"]]} />
-              <div class="muted small">{rooms.filter((r) => !stayers.some((g) => g.room_id === r.id)).length} of {rooms.length} rooms empty{night && ` on ${new Date(night + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`}</div>
-            </div>
-          </button>}
-        </div>
-
-        {rooms.length > 0 && <><div class="sect"><h2>Stay</h2><button class="link" onClick={() => go("/stay")}>Manage</button></div><DayChips /><RoomGrid onPick={setRoom} day={night} /></>}
+        {upcoming.length > (next ? 1 : 0) && <><div class="sect"><h2>After that</h2><button class="link" onClick={() => go("/events")}>All events</button></div><Agenda list={upcoming.filter((e) => e !== next)} /></>}
       </>}
-      {room && <RoomSheet room={db.value.rooms.find((r) => r.id === room.id) ?? room} day={night} onClose={() => setRoom(undefined)} />}
     </div>
   );
 }
