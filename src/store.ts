@@ -52,7 +52,7 @@ export async function signIn(u: string, p: string) {
 export async function signUp(u: string, p: string, code: string) {
   const { data, error } = await sb!.auth.signUp({ email: emailOf(u), password: p });
   if (error && !/registered/i.test(error.message)) throw new Error(error.message);
-  if (error) await signIn(u, p).catch(() => { throw new Error("That username is taken"); }); // a failed earlier attempt may have left the account behind
+  if (error) await signIn(u, p).catch((e: Error) => { throw new Error(/confirm/i.test(e.message) ? "This username was started while Confirm email was on. Pick another username, or delete it in Supabase > Authentication > Users" : "That username is taken"); }); // a failed earlier attempt may have left the account behind
   else if (!data.session) throw new Error("In Supabase turn off Authentication > Sign In / Providers > Email > Confirm email");
   const { error: e2 } = await sb!.rpc("join_family", { p_code: code.trim(), p_uname: u.trim().toLowerCase() });
   if (e2) { await sb!.auth.signOut(); throw new Error(e2.message); }
