@@ -71,7 +71,7 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     addEventListener("keydown", esc);
     // New item: focus the first text box once the slide-up settles. Editing: leave the keyboard closed.
-    const t = setTimeout(() => { const f = ref.current?.querySelector<HTMLInputElement>(".sheet-body input:not([type]), .sheet-body input[type=text]"); if (f && !f.value) f.focus(); }, 320);
+    const t = setTimeout(() => { const f = ref.current?.querySelector<HTMLInputElement>(".sheet-body .field input:not([type]), .sheet-body .field input[type=text]"); if (f && !f.value) f.focus(); }, 320);
     return () => { removeEventListener("keydown", esc); clearTimeout(t); };
   }, []);
   return (

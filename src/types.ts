@@ -1,4 +1,4 @@
-export type Guest = { id: string; name: string; phone: string; side: "bride" | "groom" | "both"; grp: string; count: number; rsvp: "pending" | "yes" | "maybe" | "no"; diet: "veg" | "nonveg" | "jain"; room_id: string | null; notes: string };
+export type Guest = { id: string; name: string; phone: string; side: "bride" | "groom" | "both"; grp: string; count: number; rsvp: "pending" | "yes" | "maybe" | "no"; diet: "veg" | "nonveg" | "jain"; room_id: string | null; notes: string; arrive?: string; depart?: string };
 export type Room = { id: string; building: string; name: string; beds: number; notes: string };
 export type Event = { id: string; name: string; date: string; start_time: string; end_time: string; venue: string; expected: number; note: string };
 export type EventGuest = { id: string; event_id: string; guest_id: string; sent?: boolean };

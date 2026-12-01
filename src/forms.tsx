@@ -1,9 +1,12 @@
 // Bottom-sheet editors for every record type.
 import { useState } from "preact/hooks";
-import { db, heads, occupants, paidOf, remove, save, uid, waUrl } from "./store";
+import { bedsFreeFor, db, heads, inRoom, occupants, paidOf, remove, save, staysOn, uid, waUrl } from "./store";
 import type { Booking, Contact as Person, Event, Guest, Room } from "./types";
 import { Avatar, Field, Icon, Pill, Seg, Sheet, confirmDel, inr, today } from "./ui";
 
+const dm = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+/** "12 Feb – 16 Feb", "from 12 Feb", "until 16 Feb" or "" when the guest has no dates. */
+export const stayText = (g: Guest) => g.arrive && g.depart ? `${dm(g.arrive)} – ${dm(g.depart)}` : g.arrive ? `from ${dm(g.arrive)}` : g.depart ? `until ${dm(g.depart)}` : "";
 const num = (v: string) => Math.max(0, parseInt(v.replace(/\D/g, ""), 10) || 0);
 const useDraft = <T,>(init: T) => { const [d, setD] = useState(init); return [d, <K extends keyof T>(k: K, v: T[K]) => setD((p) => ({ ...p, [k]: v })), setD] as const; };
 const Contact = ({ phone }: { phone: string }) => phone ? <div class="actions"><a class="btn ghost small" href={"tel:" + phone}><Icon n="phone" size={18} />Call</a><a class="btn ghost small" href={waUrl(phone)} target="_blank" rel="noopener"><Icon n="send" size={18} />WhatsApp</a></div> : null;
@@ -19,8 +22,9 @@ export function GuestSheet({ guest, onClose }: { guest?: Guest; onClose: () => v
   const [g, set] = useDraft<Guest>(guest ?? { id: uid(), name: "", phone: "", side: "both", grp: "", count: 1, rsvp: "yes", diet: "veg", room_id: null, notes: "" });
   const [inv, setInv] = useState(() => new Set(db.value.event_guests.filter((e) => e.guest_id === g.id).map((e) => e.event_id)));
   const events = [...db.value.events].sort((a, b) => a.date.localeCompare(b.date));
+  const badDates = !!(g.arrive && g.depart && g.depart <= g.arrive);
   const submit = async () => {
-    if (!g.name.trim()) return;
+    if (!g.name.trim() || badDates) return;
     await save("guests", { ...g, name: g.name.trim() });
     for (const e of events) {
       const row = db.value.event_guests.find((x) => x.event_id === e.id && x.guest_id === g.id);
@@ -41,10 +45,15 @@ export function GuestSheet({ guest, onClose }: { guest?: Guest; onClose: () => v
         <Field label="People"><input inputMode="numeric" value={g.count} onInput={(e) => set("count", Math.max(1, num(e.currentTarget.value)))} /></Field>
         <Field label="Group"><input list="groups" value={g.grp} onInput={(e) => set("grp", e.currentTarget.value)} /><datalist id="groups">{GROUPS.map((x) => <option value={x} />)}</datalist></Field>
       </div>
+      <div class="two">
+        <Field label="Arrives"><input type="date" value={g.arrive ?? ""} onInput={(e) => set("arrive", e.currentTarget.value)} /></Field>
+        <Field label="Leaves"><input type="date" value={g.depart ?? ""} min={g.arrive || undefined} onInput={(e) => set("depart", e.currentTarget.value)} /></Field>
+      </div>
+      {badDates && <p class="err" role="alert">Leaving day must be after arrival day.</p>}
       <Field label="Room">
         <select value={g.room_id ?? ""} onChange={(e) => set("room_id", e.currentTarget.value || null)}>
           <option value="">None</option>
-          {db.value.rooms.map((r) => <option value={r.id}>{r.building ? r.building + " · " : ""}{r.name} · {Math.max(0, r.beds - heads(occupants(r.id).filter((o) => o.id !== g.id)))} of {r.beds} beds free</option>)}
+          {db.value.rooms.map((r) => { const f = bedsFreeFor(r, g); return <option value={r.id}>{r.building ? r.building + " · " : ""}{r.name} · {f >= g.count ? `${f} of ${r.beds} beds free` : f > 0 ? `only ${f} bed${f === 1 ? "" : "s"} free` : "full on these dates"}</option>; })}
         </select>
       </Field>
       <details class="more"><summary>More</summary>
@@ -70,10 +79,11 @@ export function BulkGuests({ onClose }: { onClose: () => void }) {
 }
 
 // ───────── Room (occupants + assign + edit) ─────────
-export function RoomSheet({ room, onClose }: { room?: Room; onClose: () => void }) {
+export function RoomSheet({ room, day = "", onClose }: { room?: Room; day?: string; onClose: () => void }) {
   const [r, set] = useDraft<Room>(room ?? { id: uid(), building: "", name: "", beds: 2, notes: "" });
   const [editing, setEditing] = useState(!room); const [q, setQ] = useState("");
-  const occ = room ? occupants(room.id) : []; const used = heads(occ);
+  const occ = room ? [...occupants(room.id)].sort((a, b) => (a.arrive || "").localeCompare(b.arrive || "")) : []; const used = room ? heads(inRoom(room.id, day)) : 0;
+  const now = today(), dayName = day ? new Date(day + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) : "";
   const free = db.value.guests.filter((g) => !g.room_id && g.rsvp !== "no" && g.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => Number(b.rsvp === "yes") - Number(a.rsvp === "yes"));
   const buildings = [...new Set(db.value.rooms.map((x) => x.building).filter(Boolean))];
   const assign = (g: Guest, id: string | null) => save("guests", { ...g, room_id: id });
@@ -91,11 +101,13 @@ export function RoomSheet({ room, onClose }: { room?: Room; onClose: () => void 
   );
   return (
     <Sheet title={`${room!.building ? room!.building + " · " : ""}${room!.name}`} onClose={onClose} footer={<button class="btn ghost wide" onClick={() => setEditing(true)}>Edit room</button>}>
-      <p style={{ marginBottom: 8 }}><b>{used}/{room!.beds}</b> beds{used > room!.beds ? <Pill tone="bad">Over by {used - room!.beds}</Pill> : <span class="muted"> · {room!.beds - used} free</span>}{room!.notes && <span class="muted"> · {room!.notes}</span>}</p>
-      {occ.length > 0 && <div class="list">{occ.map((g) => <div class="row"><Avatar name={g.name} size={36} /><div class="grow"><div class="name">{g.name}</div><div class="muted small">{g.count} {g.count === 1 ? "person" : "people"}</div></div><button class="btn small ghost" onClick={() => assign(g, null)}>Remove</button></div>)}</div>}
+      <p style={{ marginBottom: 8 }}><b>{used} of {room!.beds}</b> beds used{dayName && ` on ${dayName}`}{used > room!.beds ? <> <Pill tone="bad">Over by {used - room!.beds}</Pill></> : <span class="muted"> · {room!.beds - used} free</span>}{room!.notes && <span class="muted"> · {room!.notes}</span>}</p>
+      {occ.length > 0 && <div class="list">{occ.map((g) => { const gone = !!g.depart && g.depart <= now, here = staysOn(g, now) && !!(g.arrive || g.depart); return (
+        <div class="row" style={gone ? { opacity: 0.6 } : undefined}><Avatar name={g.name} size={36} /><div class="grow"><div class="name">{g.name}</div><div class="muted small">{[`${g.count} ${g.count === 1 ? "person" : "people"}`, stayText(g), gone && "left"].filter(Boolean).join(" · ")}</div></div>
+          {here ? <button class="btn small ghost" onClick={() => save("guests", { ...g, depart: now })}>Checked out</button> : <button class="btn small ghost" onClick={() => assign(g, null)}>Remove</button>}</div>); })}</div>}
       <div class="field-head" style={{ margin: "8px 2px 6px" }}><span>Add guests to this room</span></div>
       <div class="search"><Icon n="search" size={20} /><input value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder="Search guests without a room" aria-label="Search guests without a room" /></div>
-      {free.length === 0 ? <p class="muted small">Everyone has a room.</p> : <div class="list">{free.slice(0, 30).map((g) => <button class="row" onClick={() => assign(g, room!.id)}><Avatar name={g.name} size={36} /><div class="grow"><div class="name">{g.name}</div><div class="muted small">{g.count} {g.count === 1 ? "person" : "people"} · {g.rsvp === "yes" ? "coming" : g.rsvp === "maybe" ? "maybe" : "not confirmed"}</div></div><Icon n="add" /></button>)}</div>}
+      {free.length === 0 ? <p class="muted small">Everyone has a room.</p> : <div class="list">{free.slice(0, 30).map((g) => { const fits = bedsFreeFor(room!, g) >= g.count; return <button class="row" onClick={() => assign(g, room!.id)}><Avatar name={g.name} size={36} /><div class="grow"><div class="name">{g.name}</div><div class="muted small">{[`${g.count} ${g.count === 1 ? "person" : "people"}`, stayText(g), g.rsvp === "yes" ? "coming" : g.rsvp === "maybe" ? "maybe" : "not confirmed"].filter(Boolean).join(" · ")}</div>{!fits && <div class="small" style={{ color: "var(--bad)", fontWeight: 700 }}>Too many for these dates</div>}</div><Icon n="add" /></button>; })}</div>}
     </Sheet>
   );
 }

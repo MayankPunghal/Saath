@@ -21,6 +21,8 @@ create table if not exists events (
 create table if not exists event_guests (
   id uuid primary key, event_id uuid not null references events(id) on delete cascade,
   guest_id uuid not null references guests(id) on delete cascade, unique (event_id, guest_id));
+alter table guests add column if not exists arrive text not null default '';  -- check-in day (YYYY-MM-DD), '' = from the start
+alter table guests add column if not exists depart text not null default '';  -- check-out day; the room is free again that night
 alter table event_guests add column if not exists sent boolean not null default false;  -- invite message sent
 create table if not exists bookings (
   id uuid primary key, kind text not null default 'other', vendor text not null,

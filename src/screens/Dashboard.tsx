@@ -1,10 +1,10 @@
 import { useState } from "preact/hooks";
-import { db, events, heads, pendingOf, ready, setting } from "../store";
+import { db, events, heads, pendingOf, ready, setting, staysOn } from "../store";
 import type { Room } from "../types";
 import { RoomSheet } from "../forms";
 import { Icon, daysTo, go, today } from "../ui";
 import { gf } from "./Guests";
-import { RoomGrid } from "./Stay";
+import { DayChips, RoomGrid, shownDay } from "./Stay";
 import { Agenda } from "./Events";
 import { planView } from "./Todo";
 
@@ -53,7 +53,8 @@ export function Dashboard() {
   ].filter(Boolean) as Todo[];
 
   const by = (r: string) => heads(gs.filter((g) => g.rsvp === r));
-  const beds = rooms.reduce((n, r) => n + r.beds, 0), used = heads(gs.filter((g) => g.room_id));
+  const night = shownDay(), stayers = gs.filter((g) => g.room_id && staysOn(g, night));
+  const beds = rooms.reduce((n, r) => n + r.beds, 0), used = heads(stayers);
   const fresh = ready.value && gs.length === 0 && events.value.length === 0;
 
   if (!ready.value) return <div class="page" aria-busy="true"><div class="skel" style={{ width: "60%", height: 30 }} /><div class="skel" style={{ width: "40%", height: 16, margin: "10px 0 28px" }} /><div class="skel" style={{ height: 150 }} /><div class="skel" style={{ height: 200, marginTop: 16 }} /></div>;
@@ -88,14 +89,14 @@ export function Dashboard() {
             <div class="grow">
               <div class="line"><span class="name">Rooms</span><span class="muted small">{used} of {beds} beds</span></div>
               <Split parts={[[used, "var(--accent)"], [Math.max(0, beds - used), "var(--line)"]]} />
-              <div class="muted small">{rooms.filter((r) => !gs.some((g) => g.room_id === r.id)).length} of {rooms.length} rooms empty</div>
+              <div class="muted small">{rooms.filter((r) => !stayers.some((g) => g.room_id === r.id)).length} of {rooms.length} rooms empty{night && ` on ${new Date(night + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`}</div>
             </div>
           </button>}
         </div>
 
-        {rooms.length > 0 && <><div class="sect"><h2>Stay</h2><button class="link" onClick={() => go("/stay")}>Manage</button></div><RoomGrid onPick={setRoom} /></>}
+        {rooms.length > 0 && <><div class="sect"><h2>Stay</h2><button class="link" onClick={() => go("/stay")}>Manage</button></div><DayChips /><RoomGrid onPick={setRoom} day={night} /></>}
       </>}
-      {room && <RoomSheet room={db.value.rooms.find((r) => r.id === room.id) ?? room} onClose={() => setRoom(undefined)} />}
+      {room && <RoomSheet room={db.value.rooms.find((r) => r.id === room.id) ?? room} day={night} onClose={() => setRoom(undefined)} />}
     </div>
   );
 }

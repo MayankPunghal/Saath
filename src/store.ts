@@ -104,6 +104,26 @@ export const invitedTo = (eventId: string) => {
 };
 export const occupants = (roomId: string) => db.value.guests.filter((g) => g.room_id === roomId);
 
+// ───────── stay dates ─────────
+// A guest sleeps in their room from arrive (inclusive) to depart (exclusive): the room is free again on the depart night.
+// Blank dates mean "from the start" / "until the end", so guests without dates behave as before.
+const from = (g: Guest) => g.arrive || "0000", to = (g: Guest) => g.depart || "9999";
+export const staysOn = (g: Guest, day: string) => !day || (from(g) <= day && day < to(g));
+export const overlaps = (a: Guest, b: Guest) => from(a) < to(b) && from(b) < to(a);
+/** Guests in a room on a given night ("" = everyone assigned to it). */
+export const inRoom = (roomId: string, day = "") => occupants(roomId).filter((g) => staysOn(g, day));
+/** Most people in the room on any night of g's stay, not counting g. */
+export function peak(others: Guest[], g: Guest) {
+  const o = others.filter((x) => x.id !== g.id && overlaps(x, g));
+  const nights = [from(g), ...o.map(from)].filter((d) => d >= from(g) && d < to(g));
+  return Math.max(0, ...nights.map((d) => heads(o.filter((x) => staysOn(x, d)))));
+}
+export const bedsFreeFor = (r: Room, g: Guest) => r.beds - peak(occupants(r.id), g);
+/** The days worth looking at in Stay: event days plus anyone's arrival/departure, sorted. */
+export const stayDays = computed(() => [...new Set([...db.value.events.map((e) => e.date), ...db.value.guests.flatMap((g) => [g.arrive ?? "", g.depart ?? ""])].filter(Boolean))].sort());
+/** Today while the wedding is on, otherwise the first day. */
+export const defaultDay = () => { const d = stayDays.value, t = new Date().toLocaleDateString("en-CA"); return !d.length ? "" : t >= d[0] && t <= d[d.length - 1] ? t : d[0]; };
+
 // ───────── WhatsApp invite ─────────
 export const DEFAULT_INVITE = "Namaste {name}, the {event} function is set to start on {when} at {venue}. Please come and join us in celebrating the same. {couple}";
 export function inviteText(g: Guest, e: Event, tpl?: string): string {
@@ -117,16 +137,17 @@ export const waUrl = (phone: string, text = "") => { const d = phone.replace(/\D
 // ───────── room auto-fill ─────────
 /** Plans rooms for confirmed guests with none: biggest parties first, tightest fit, never mixing bride and groom side in one room. */
 export function planRooms(): { plan: { guest: Guest; room: Room }[]; left: Guest[] } {
-  const rooms = db.value.rooms, free = new Map(rooms.map((r) => [r.id, r.beds - heads(occupants(r.id))]));
+  const rooms = db.value.rooms, inside = new Map(rooms.map((r) => [r.id, [...occupants(r.id)]]));
   const side = new Map<string, Guest["side"]>(rooms.map((r) => [r.id, occupants(r.id).find((o) => o.side !== "both")?.side ?? "both"]));
   const todo = db.value.guests.filter((g) => !g.room_id && g.rsvp === "yes").sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   const plan: { guest: Guest; room: Room }[] = [], left: Guest[] = [];
   for (const g of todo) {
-    const fits = rooms.filter((r) => (free.get(r.id) ?? 0) >= g.count && (g.side === "both" || side.get(r.id) === "both" || side.get(r.id) === g.side))
-      .sort((a, b) => (free.get(a.id)! - g.count) - (free.get(b.id)! - g.count) || a.building.localeCompare(b.building) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const room = (r: Room) => r.beds - peak(inside.get(r.id)!, g);
+    const fits = rooms.filter((r) => room(r) >= g.count && (g.side === "both" || side.get(r.id) === "both" || side.get(r.id) === g.side))
+      .sort((a, b) => (room(a) - g.count) - (room(b) - g.count) || a.building.localeCompare(b.building) || a.name.localeCompare(b.name, undefined, { numeric: true }));
     const r = fits[0];
     if (!r) { left.push(g); continue; }
-    free.set(r.id, free.get(r.id)! - g.count); if (g.side !== "both" && side.get(r.id) === "both") side.set(r.id, g.side);
+    inside.get(r.id)!.push(g); if (g.side !== "both" && side.get(r.id) === "both") side.set(r.id, g.side);
     plan.push({ guest: g, room: r });
   }
   return { plan, left };
@@ -139,6 +160,6 @@ function download(name: string, text: string, type: string) {
 export const exportJSON = () => download(`saath-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(db.value, null, 2), "application/json");
 export function exportGuestsCSV() {
   const q = (s: unknown) => `"${String(s ?? "").replace(/"/g, '""')}"`;
-  const rows = [["Name", "Phone", "Side", "Group", "People", "Coming", "Food", "Room", "Notes"], ...guests.value.map((g) => { const r = db.value.rooms.find((x) => x.id === g.room_id); return [g.name, g.phone, g.side, g.grp, g.count, g.rsvp, g.diet, r ? `${r.building} ${r.name}`.trim() : "", g.notes]; })];
+  const rows = [["Name", "Phone", "Side", "Group", "People", "Coming", "Food", "Room", "Arrive", "Leave", "Notes"], ...guests.value.map((g) => { const r = db.value.rooms.find((x) => x.id === g.room_id); return [g.name, g.phone, g.side, g.grp, g.count, g.rsvp, g.diet, r ? `${r.building} ${r.name}`.trim() : "", g.arrive ?? "", g.depart ?? "", g.notes]; })];
   download("saath-guests.csv", rows.map((r) => r.map(q).join(",")).join("\n"), "text/csv");
 }

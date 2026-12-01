@@ -2,7 +2,7 @@ import { signal } from "@preact/signals";
 import { useState } from "preact/hooks";
 import { db, guests, heads, save, say } from "../store";
 import type { Guest } from "../types";
-import { BulkGuests, GuestSheet, NEXT_RSVP, RSVP, rsvpLabel, rsvpTone } from "../forms";
+import { BulkGuests, GuestSheet, NEXT_RSVP, RSVP, rsvpLabel, rsvpTone, stayText } from "../forms";
 import { Avatar, Empty, Fab, Icon } from "../ui";
 
 /** Shared so Home can open Guests already filtered (e.g. "12 haven't replied"). */
@@ -42,7 +42,7 @@ export function Guests() {
               <div class="row" key={g.id}>
                 <button class="row grow" style={{ padding: 0, minHeight: 0, background: "none" }} onClick={() => setSheet(g)} aria-label={`Edit ${g.name}`}>
                   <Avatar name={g.name} />
-                  <div class="grow"><div class="name ellipsis">{g.name}</div><div class="muted small">{[g.count > 1 ? `${g.count} people` : "1 person", g.room_id && `Room ${roomName(g.room_id)}`, !g.phone && "no phone"].filter(Boolean).join(" · ")}</div></div>
+                  <div class="grow"><div class="name ellipsis">{g.name}</div><div class="muted small">{[g.count > 1 ? `${g.count} people` : "1 person", g.room_id && `Room ${roomName(g.room_id)}`, stayText(g), !g.phone && "no phone"].filter(Boolean).join(" · ")}</div></div>
                 </button>
                 <button class={"pill " + rsvpTone(g.rsvp)} onClick={() => cycle(g)} aria-label={`${g.name} is ${rsvpLabel(g.rsvp)}. Tap to change`}>{rsvpLabel(g.rsvp)}</button>
               </div>))}</div>

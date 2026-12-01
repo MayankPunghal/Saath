@@ -115,7 +115,7 @@ button.pill { min-height: var(--tap); padding: 0 12px; }
 .field textarea { resize: none; field-sizing: content; min-height: 104px; max-height: 50vh; line-height: 1.45; }
 .field input, .field select, .field textarea { width: 100%; max-width: 100%; display: block; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--edge); background: var(--surface); min-height: var(--tap); }
 .field input:focus, .field select:focus, .field textarea:focus, .search:focus-within { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; } .field input[type=date] { min-width: 0; padding-right: 8px; }
 .btn { min-height: 48px; padding: 0 20px; border-radius: 14px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--accent); color: var(--on-accent); text-decoration: none; }
 .btn.ghost { background: var(--fill); color: var(--ink); } .btn.soft { background: var(--accent-soft); color: var(--accent); } .btn.danger { background: var(--bad-soft); color: var(--bad); } .btn.small { min-height: var(--tap); padding: 0 14px; font-size: 14px; border-radius: 12px; }
 .btn.wide { flex: 1; } .btn:disabled { opacity: .45; cursor: default; } .actions { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
