@@ -44,10 +44,15 @@ export function Stay() {
   const [room, setRoom] = useState<Room | null | undefined>(undefined); // undefined = closed, null = new
   const [auto, setAuto] = useState(false);
   const total = db.value.rooms.reduce((n, r) => n + r.beds, 0), used = heads(db.value.guests.filter((g) => g.room_id));
+  const need = db.value.guests.filter((g) => g.rsvp === "yes" && !g.room_id);
   return (
     <div class="page">
-      <div class="top"><div class="grow"><h1>Stay</h1><div class="sub">{used}/{total} beds filled</div></div>{db.value.rooms.length > 0 && <button class="link" onClick={() => setAuto(true)}><Icon n="wand" size={16} /> Auto-fill</button>}</div>
-      {db.value.rooms.length === 0 ? <Empty title="No rooms yet" hint="Tap + to add rooms by building, then give each guest a room." /> : <RoomGrid onPick={setRoom} />}
+      <div class="top"><div class="grow"><h1>Stay</h1><div class="sub">{used} of {total} beds filled</div></div></div>
+      {db.value.rooms.length === 0 ? <Empty title="No rooms yet" hint="Tap + to add rooms by building, then give each guest a room." /> : <>
+        {need.length > 0 && <div class="banner"><span>{heads(need)} {heads(need) === 1 ? "person needs" : "people need"} a room</span><button class="btn small" onClick={() => setAuto(true)}><Icon n="wand" size={18} />Auto-fill</button></div>}
+        <div class="legend" aria-hidden="true"><span><i />Empty</span><span><i class="part" />Space left</span><span><i class="full" />Full</span><span><i class="over" />Too many</span></div>
+        <RoomGrid onPick={setRoom} />
+      </>}
       <Fab label="Add room" onClick={() => setRoom(null)} />
       {room !== undefined && <RoomSheet room={room ? db.value.rooms.find((r) => r.id === room.id) ?? room : undefined} onClose={() => setRoom(undefined)} />}
       {auto && <AutoFill onClose={() => setAuto(false)} />}

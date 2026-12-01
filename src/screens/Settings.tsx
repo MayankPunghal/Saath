@@ -1,6 +1,6 @@
 import { signal } from "@preact/signals";
 import { useState } from "preact/hooks";
-import { DEFAULT_INVITE, cloud, exportGuestsCSV, exportJSON, familyCode, say, session, setSetting, setting, signOut } from "../store";
+import { DEFAULT_INVITE, db, events, inviteText, cloud, exportGuestsCSV, exportJSON, familyCode, say, session, setSetting, setting, signOut } from "../store";
 import { Field, Icon, Seg, getTheme, setTheme } from "../ui";
 
 // Chrome / Edge / Android fire this when the app can be installed; keep it for the Install button.
@@ -19,6 +19,8 @@ function Install() {
 export function Settings() {
   const [theme, setT] = useState(getTheme()); const [code, setCode] = useState("");
   const [title, setTitle] = useState(setting("title")); const [date, setDate] = useState(setting("date")); const [msg, setMsg] = useState(setting("invite_msg") || DEFAULT_INVITE);
+  const ev = events.value.find((e) => e.date) ?? events.value[0], gs = db.value.guests[0];
+  const sample = ev && gs ? { g: gs, e: ev } : null;
   const put = (k: string, v: string) => { setSetting(k, v); say("Saved"); };
   return (
     <div class="page">
@@ -32,8 +34,9 @@ export function Settings() {
 
       <div class="sect"><h2>WhatsApp invite</h2></div>
       <div class="card set">
-      <Field label="Message"><textarea rows={4} value={msg} onInput={(e) => setMsg(e.currentTarget.value)} onBlur={() => put("invite_msg", msg.trim() === DEFAULT_INVITE ? "" : msg.trim())} /></Field>
-      <p class="muted small" style={{ margin: "-6px 2px 12px" }}>Fills in {"{name} {event} {when} {venue} {couple}"} for each guest.</p>
+      <Field label="Message"><textarea rows={4} value={msg} onInput={(e) => setMsg(e.currentTarget.value)} onBlur={() => { const v = msg.trim() === DEFAULT_INVITE ? "" : msg.trim(); v !== setting("invite_msg") && put("invite_msg", v); }} /></Field>
+      <p class="muted small" style={{ margin: "-6px 2px 12px" }}>Words in {"{ }"} are filled in for each guest: {"{name} {event} {when} {venue} {couple}"}</p>
+      {sample && <div class="preview"><div class="muted small">Preview for {sample.g.name}</div><p>{inviteText(sample.g, sample.e, msg)}</p></div>}
       </div>
 
       <div class="sect"><h2>Appearance</h2></div>

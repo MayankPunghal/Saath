@@ -1,7 +1,7 @@
 import { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { signal } from "@preact/signals";
-import { toast } from "./store";
+import { toast, toastUndo } from "./store";
 
 // ───────── nav (hash router) ─────────
 export const route = signal(location.hash.slice(1) || "/");
@@ -70,8 +70,8 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     addEventListener("keydown", esc);
-    // Focus the first empty text box once the slide-up settles (autoFocus is dropped during the animation).
-    const t = setTimeout(() => ref.current?.querySelector<HTMLInputElement>("input:not([type]):placeholder-shown, input[type=text]:placeholder-shown")?.focus(), 320);
+    // New item: focus the first text box once the slide-up settles. Editing: leave the keyboard closed.
+    const t = setTimeout(() => { const f = ref.current?.querySelector<HTMLInputElement>(".sheet-body input:not([type]), .sheet-body input[type=text]"); if (f && !f.value) f.focus(); }, 320);
     return () => { removeEventListener("keydown", esc); clearTimeout(t); };
   }, []);
   return (
@@ -85,7 +85,11 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
   );
 }
 
-export const Toast = () => <div class="toast-host" role="status" aria-live="polite">{toast.value && <div class="toast">{toast.value}</div>}</div>;
+export const Toast = () => (
+  <div class="toast-host" role="status" aria-live="polite">
+    {toast.value && <div class="toast"><span class="grow">{toast.value}</span>{toastUndo.value && <button onClick={() => { toastUndo.value!(); toast.value = ""; toastUndo.value = null; }}>Undo</button>}</div>}
+  </div>
+);
 export const Fab = ({ onClick, label }: { onClick: () => void; label: string }) => <button class="fab" onClick={onClick} aria-label={label}><Icon n="add" size={26} /></button>;
 export const confirmDel = (what: string) => confirm(`Delete ${what}?`);
 

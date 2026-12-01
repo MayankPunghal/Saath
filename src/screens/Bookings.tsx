@@ -2,20 +2,23 @@ import { useState } from "preact/hooks";
 import { db, pendingOf } from "../store";
 import type { Booking } from "../types";
 import { BookingSheet, kindName } from "../forms";
-import { Empty, Fab, Pill, fmtDate, inr, when } from "../ui";
+import { Empty, Fab, Icon, Pill, fmtDate, inr, when } from "../ui";
 
 function BookingRow({ b, onOpen }: { b: Booking; onOpen: () => void }) {
   const pend = pendingOf(b), ev = db.value.events.find((x) => x.id === b.event_id);
   const late = pend > 0 && b.due_date && b.due_date < new Date().toLocaleDateString("en-CA");
   return (
-    <button class="row" onClick={onOpen} style={b.status === "cancelled" ? { opacity: 0.55 } : undefined}>
-      <div class="grow">
-        <div class="name ellipsis">{b.vendor}</div>
-        <div class="muted small ellipsis">{[kindName(b.kind), ev?.name, b.status !== "booked" && b.status].filter(Boolean).join(" · ")}</div>
-        {b.due_date && pend > 0 && <div class="small" style={{ color: late ? "var(--bad)" : "var(--muted)" }}>Pay by {fmtDate(b.due_date)} · {when(b.due_date)}</div>}
-      </div>
-      {b.total > 0 && <Pill tone={pend ? (late ? "bad" : "warn") : "ok"}>{pend ? inr(pend) : "Paid"}</Pill>}
-    </button>
+    <div class="row" style={b.status === "cancelled" ? { opacity: 0.55 } : undefined}>
+      <button class="row grow" style={{ padding: 0, minHeight: 0, background: "none" }} onClick={onOpen} aria-label={`Open ${b.vendor}`}>
+        <div class="grow">
+          <div class="name ellipsis">{b.vendor}</div>
+          <div class="muted small ellipsis">{[kindName(b.kind), ev?.name, b.status !== "booked" && b.status].filter(Boolean).join(" · ")}</div>
+          {b.due_date && pend > 0 && <div class="small" style={{ color: late ? "var(--bad)" : "var(--muted)", fontWeight: late ? 700 : undefined }}>Pay by {fmtDate(b.due_date)} · {when(b.due_date)}</div>}
+        </div>
+        {b.total > 0 && <Pill tone={pend ? (late ? "bad" : "warn") : "ok"}>{pend ? inr(pend) : "Paid"}</Pill>}
+      </button>
+      {b.phone && <a class="icon-btn call" href={"tel:" + b.phone} aria-label={`Call ${b.vendor}`}><Icon n="phone" size={20} /></a>}
+    </div>
   );
 }
 

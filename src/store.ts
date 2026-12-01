@@ -16,8 +16,12 @@ const persist = () => { try { localStorage.setItem(LS, JSON.stringify(db.value))
 
 export const db = signal<DB>(cloud ? empty() : cached());
 export const toast = signal("");
+export const toastUndo = signal<(() => void) | null>(null);
 let tt = 0;
-export const say = (m: string) => { toast.value = m; clearTimeout(tt); tt = window.setTimeout(() => (toast.value = ""), 4000); };
+export const say = (m: string, undo?: () => void) => {
+  toast.value = m; toastUndo.value = undo ?? null; clearTimeout(tt);
+  tt = window.setTimeout(() => { toast.value = ""; toastUndo.value = null; }, undo ? 5000 : 2500);
+};
 
 // ───────── auth (username + password; the username is stored as a private email-shaped id) ─────────
 const sb: SupabaseClient | null = cloud ? createClient(SB_URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "saath-auth" } }) : null;
@@ -102,10 +106,10 @@ export const occupants = (roomId: string) => db.value.guests.filter((g) => g.roo
 
 // ───────── WhatsApp invite ─────────
 export const DEFAULT_INVITE = "Namaste {name}, you are warmly invited to {event} on {when} at {venue}. Please let us know if you can come. {couple}";
-export function inviteText(g: Guest, e: Event): string {
+export function inviteText(g: Guest, e: Event, tpl?: string): string {
   const when = [e.date && new Date(e.date + "T00:00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }), e.start_time && fmtT(e.start_time)].filter(Boolean).join(", ");
   const v: Record<string, string> = { name: g.name, event: e.name, when, venue: e.venue, couple: setting("title") ? "- " + setting("title") : "" };
-  return (setting("invite_msg") || DEFAULT_INVITE).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "").replace(/ (at|on) (?=[.,]|\s|$)/g, " ").replace(/\s+([.,])/g, "$1").replace(/\s{2,}/g, " ").trim();
+  return (tpl || setting("invite_msg") || DEFAULT_INVITE).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "").replace(/ (at|on) (?=[.,]|\s|$)/g, " ").replace(/\s+([.,])/g, "$1").replace(/\s{2,}/g, " ").trim();
 }
 const fmtT = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
 export const waUrl = (phone: string, text = "") => { const d = phone.replace(/\D/g, ""); return `https://wa.me/${d.length === 10 ? "91" + d : d}${text ? "?text=" + encodeURIComponent(text) : ""}`; };

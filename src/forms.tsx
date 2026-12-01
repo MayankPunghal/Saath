@@ -8,12 +8,11 @@ const num = (v: string) => Math.max(0, parseInt(v.replace(/\D/g, ""), 10) || 0);
 const useDraft = <T,>(init: T) => { const [d, setD] = useState(init); return [d, <K extends keyof T>(k: K, v: T[K]) => setD((p) => ({ ...p, [k]: v })), setD] as const; };
 const Contact = ({ phone }: { phone: string }) => phone ? <div class="actions"><a class="btn ghost small" href={"tel:" + phone}><Icon n="phone" size={18} />Call</a><a class="btn ghost small" href={waUrl(phone)} target="_blank" rel="noopener"><Icon n="send" size={18} />WhatsApp</a></div> : null;
 
-export const RSVP: [Guest["rsvp"], string][] = [["yes", "Coming"], ["pending", "Waiting"], ["maybe", "Maybe"], ["no", "Not coming"]];
+export const RSVP: [Guest["rsvp"], string][] = [["yes", "Coming"], ["pending", "Waiting"], ["maybe", "Maybe"], ["no", "No"]];
 export const NEXT_RSVP: Record<Guest["rsvp"], Guest["rsvp"]> = { pending: "yes", yes: "maybe", maybe: "no", no: "pending" };
 export const rsvpTone = (r: Guest["rsvp"]) => (r === "yes" ? "ok" : r === "no" ? "bad" : r === "maybe" ? "warn" : "");
 export const rsvpLabel = (r: Guest["rsvp"]) => (r === "pending" ? "Waiting" : r === "no" ? "No" : RSVP.find(([v]) => v === r)![1]);
 export const GROUPS = ["Family", "Relatives", "Friends", "Work", "Neighbours"];
-const SIDES: [Guest["side"], string][] = [["both", "Both"], ["bride", "Bride"], ["groom", "Groom"]];
 
 // ───────── Guest ─────────
 export function GuestSheet({ guest, onClose }: { guest?: Guest; onClose: () => void }) {
@@ -42,11 +41,10 @@ export function GuestSheet({ guest, onClose }: { guest?: Guest; onClose: () => v
         <Field label="People"><input inputMode="numeric" value={g.count} onInput={(e) => set("count", Math.max(1, num(e.currentTarget.value)))} /></Field>
         <Field label="Group"><input list="groups" value={g.grp} onInput={(e) => set("grp", e.currentTarget.value)} /><datalist id="groups">{GROUPS.map((x) => <option value={x} />)}</datalist></Field>
       </div>
-      <Field label="Side"><Seg value={g.side} options={SIDES} onChange={(v) => set("side", v)} /></Field>
       <Field label="Room">
         <select value={g.room_id ?? ""} onChange={(e) => set("room_id", e.currentTarget.value || null)}>
           <option value="">None</option>
-          {db.value.rooms.map((r) => <option value={r.id}>{r.building ? r.building + " · " : ""}{r.name} ({heads(occupants(r.id).filter((o) => o.id !== g.id))}/{r.beds})</option>)}
+          {db.value.rooms.map((r) => <option value={r.id}>{r.building ? r.building + " · " : ""}{r.name} · {Math.max(0, r.beds - heads(occupants(r.id).filter((o) => o.id !== g.id)))} of {r.beds} beds free</option>)}
         </select>
       </Field>
       <details class="more"><summary>More</summary>
@@ -66,7 +64,6 @@ export function BulkGuests({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Add many" onClose={onClose} footer={<button class="btn wide" onClick={submit} disabled={!rows.length}>Add {rows.length || ""}</button>}>
       <Field label="One per line: name, phone, people"><textarea rows={8} value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder={"Sharma family, 9876543210, 5\nRohit Mehra, , 2"} /></Field>
-      <Field label="Side"><Seg value={side} options={SIDES} onChange={setSide} /></Field>
       <Field label="Group"><input list="groups" value={grp} onInput={(e) => setGrp(e.currentTarget.value)} /><datalist id="groups">{GROUPS.map((x) => <option value={x} />)}</datalist></Field>
     </Sheet>
   );
@@ -96,7 +93,7 @@ export function RoomSheet({ room, onClose }: { room?: Room; onClose: () => void 
     <Sheet title={`${room!.building ? room!.building + " · " : ""}${room!.name}`} onClose={onClose} footer={<button class="btn ghost wide" onClick={() => setEditing(true)}>Edit room</button>}>
       <p style={{ marginBottom: 8 }}><b>{used}/{room!.beds}</b> beds{used > room!.beds ? <Pill tone="bad">Over by {used - room!.beds}</Pill> : <span class="muted"> · {room!.beds - used} free</span>}{room!.notes && <span class="muted"> · {room!.notes}</span>}</p>
       {occ.length > 0 && <div class="list">{occ.map((g) => <div class="row"><Avatar name={g.name} size={36} /><div class="grow"><div class="name">{g.name}</div><div class="muted small">{g.count} {g.count === 1 ? "person" : "people"}</div></div><button class="btn small ghost" onClick={() => assign(g, null)}>Remove</button></div>)}</div>}
-      <div class="sect"><h2>Add</h2></div>
+      <div class="field-head" style={{ margin: "8px 2px 6px" }}><span>Add guests to this room</span></div>
       <div class="search"><Icon n="search" size={20} /><input value={q} onInput={(e) => setQ(e.currentTarget.value)} placeholder="Search guests without a room" aria-label="Search guests without a room" /></div>
       {free.length === 0 ? <p class="muted small">Everyone has a room.</p> : <div class="list">{free.slice(0, 30).map((g) => <button class="row" onClick={() => assign(g, room!.id)}><Avatar name={g.name} size={36} /><div class="grow"><div class="name">{g.name}</div><div class="muted small">{g.count} {g.count === 1 ? "person" : "people"} · {g.rsvp === "yes" ? "coming" : g.rsvp === "maybe" ? "maybe" : "not confirmed"}</div></div><Icon n="add" /></button>)}</div>}
     </Sheet>
@@ -144,22 +141,22 @@ export function BookingSheet({ booking, eventId, onClose }: { booking?: Booking;
         <Field label="Type"><select value={b.kind} onChange={(e) => set("kind", e.currentTarget.value)}>{KINDS.map(([v, l]) => <option value={v}>{l}</option>)}</select></Field>
         <Field label="Event"><select value={b.event_id ?? ""} onChange={(e) => set("event_id", e.currentTarget.value || null)}><option value="">Whole wedding</option>{db.value.events.map((x) => <option value={x.id}>{x.name}</option>)}</select></Field>
       </div>
-      <div class="sect"><h2>People to call</h2><button class="link" onClick={() => setPeople((p) => [...p, { name: "", phone: "" }])}>Add</button></div>
+      <div class="people"><div class="field-head"><span>People to call</span><button class="link" onClick={() => setPeople((p) => [...p, { name: "", phone: "" }])}>Add person</button></div>
       {people.map((p, i) => (
-        <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 8 }} key={i}>
-          <input class="search grow" style={{ margin: 0, padding: "0 10px" }} value={p.name} onInput={(e) => editPerson(i, "name", e.currentTarget.value)} placeholder="Name" aria-label="Contact name" />
-          <input class="search" style={{ margin: 0, padding: "0 10px", width: 128 }} type="tel" inputMode="tel" value={p.phone} onInput={(e) => editPerson(i, "phone", e.currentTarget.value)} placeholder="Phone" aria-label="Contact phone" />
+        <div class="contact" key={i}>
+          <input class="grow" value={p.name} onInput={(e) => editPerson(i, "name", e.currentTarget.value)} placeholder="Name" aria-label="Contact name" />
+          <input class="tel" type="tel" inputMode="tel" value={p.phone} onInput={(e) => editPerson(i, "phone", e.currentTarget.value)} placeholder="Phone" aria-label="Contact phone" />
           {p.phone ? <a class="icon-btn" href={"tel:" + p.phone} aria-label={"Call " + (p.name || p.phone)}><Icon n="phone" size={20} /></a> : null}
           {p.phone ? <a class="icon-btn" href={waUrl(p.phone)} target="_blank" rel="noopener" aria-label={"WhatsApp " + (p.name || p.phone)}><Icon n="send" size={20} /></a> : null}
           {people.length > 1 ? <button class="icon-btn" aria-label="Remove contact" onClick={() => setPeople((x) => x.filter((_, j) => j !== i))}><Icon n="close" size={18} /></button> : null}
-        </div>))}
+        </div>))}</div>
       <Field label="Status"><Seg value={b.status} options={[["enquiry", "Enquiry"], ["booked", "Booked"], ["done", "Done"], ["cancelled", "Cancelled"]]} onChange={(v) => set("status", v)} /></Field>
       <div class="two">
         <Field label="Total ₹"><input inputMode="numeric" value={b.total || ""} onInput={(e) => set("total", num(e.currentTarget.value))} /></Field>
         <Field label="Pay balance by"><input type="date" value={b.due_date} onInput={(e) => set("due_date", e.currentTarget.value)} /></Field>
       </div>
       {booking ? <>
-        <div class="sect"><h2>Payments</h2><Pill tone={paid >= b.total && b.total ? "ok" : "warn"}>{inr(paid)} paid · {inr(Math.max(0, b.total - paid))} left</Pill></div>
+        <div class="field-head" style={{ marginBottom: 6 }}><span>Payments</span><Pill tone={paid >= b.total && b.total ? "ok" : "warn"}>{inr(paid)} paid · {inr(Math.max(0, b.total - paid))} left</Pill></div>
         {pays.length > 0 && <div class="list">{pays.map((p) => <div class="row"><div class="grow"><b>{inr(p.amount)}</b> <span class="muted small">{p.paid_on}</span></div><button class="icon-btn" aria-label="Delete payment" onClick={() => remove("payments", p.id)}><Icon n="trash" size={18} /></button></div>)}</div>}
         <div class="actions"><label class="search grow" style={{ margin: 0 }}><input inputMode="numeric" value={amt} onInput={(e) => setAmt(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && addPay()} placeholder="Paid now ₹" aria-label="Amount paid now" /></label><button class="btn" onClick={addPay}>Add</button></div>
       </> : <p class="muted small">Save first, then record advance and other payments.</p>}

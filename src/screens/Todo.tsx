@@ -1,6 +1,6 @@
 import { signal } from "@preact/signals";
 import { useState } from "preact/hooks";
-import { db, remove, save, uid } from "../store";
+import { db, remove, save, say, uid } from "../store";
 import type { Task } from "../types";
 import { Empty, Fab, Field, Icon, Sheet, confirmDel, fmtDate, today, when } from "../ui";
 
@@ -34,6 +34,13 @@ export function Todo() {
   const mine = all.filter((t) => f === "all" || t.assignee === f);
   const open = mine.filter((t) => !t.done).sort((a, b) => (a.due_date || "9").localeCompare(b.due_date || "9"));
   const done = mine.filter((t) => t.done);
+  const week = new Date(Date.now() + 7 * 864e5).toLocaleDateString("en-CA");
+  const buckets: [string, Task[]][] = [
+    ["Overdue", open.filter((t) => t.due_date && t.due_date < now)],
+    ["This week", open.filter((t) => t.due_date && t.due_date >= now && t.due_date <= week)],
+    ["Later", open.filter((t) => t.due_date && t.due_date > week)],
+    ["Anytime", open.filter((t) => !t.due_date)],
+  ].filter(([, l]) => (l as Task[]).length > 0) as [string, Task[]][];
   const evName = (id: string | null) => db.value.events.find((e) => e.id === id)?.name;
   const add = async () => { if (!txt.trim()) return; await save("tasks", { id: uid(), event_id: null, text: txt.trim(), assignee: who.trim(), done: false, due_date: "", note: "" }); setTxt(""); };
   const Row = ({ t }: { t: Task }) => {
@@ -41,7 +48,7 @@ export function Todo() {
     const meta = [t.assignee, t.due_date && `${fmtDate(t.due_date)}${late ? " · overdue" : t.due_date >= now ? " · " + when(t.due_date) : ""}`, evName(t.event_id)].filter(Boolean);
     return (
       <div class={"task" + (t.done ? " done" : "")}>
-        <button class="box" aria-label={t.done ? "Mark not done" : "Mark done"} onClick={() => save("tasks", { ...t, done: !t.done })}><i>{t.done && <Icon n="check" size={16} />}</i></button>
+        <button class="box" aria-label={t.done ? "Mark not done" : "Mark done"} onClick={() => { save("tasks", { ...t, done: !t.done }); if (!t.done) say("Marked done", () => save("tasks", t)); }}><i>{t.done && <Icon n="check" size={16} />}</i></button>
         <button class="grow" style={{ textAlign: "left", padding: "8px 0" }} onClick={() => setSheet(t)} aria-label={`Edit ${t.text}`}>
           <div class="tx">{t.text}</div>
           {meta.length > 0 && <div class="small" style={{ color: late ? "var(--bad)" : "var(--muted)" }}>{meta.join(" · ")}</div>}
@@ -58,7 +65,7 @@ export function Todo() {
       </div></div>
       {people.length > 0 && <div class="chips">{["all", ...people].map((p) => <button class={f === p ? "on" : ""} onClick={() => setF(p)}>{p === "all" ? "Everyone" : p}</button>)}</div>}
       {all.length === 0 ? <Empty title="Nothing to do yet" hint="Add ration, milk for mithai, tent house, anything to remember." /> : <>
-        {open.length > 0 ? <div class="list">{open.map((t) => <Row key={t.id} t={t} />)}</div> : <Empty title="All done" />}
+        {open.length > 0 ? buckets.map(([label, l]) => <section key={label}><div class={"grp" + (label === "Overdue" ? " bad" : "")}><span>{label}</span><span>{l.length}</span></div><div class="list">{l.map((t) => <Row key={t.id} t={t} />)}</div></section>) : <Empty title="All done" hint="Nothing left to do." />}
         {done.length > 0 && <><div class="sect"><h2>Done · {done.length}</h2><button class="link" onClick={() => setShowDone(!showDone)}>{showDone ? "Hide" : "Show"}</button></div>{showDone && <div class="list">{done.map((t) => <Row key={t.id} t={t} />)}</div>}</>}
       </>}
       <Fab label="Add task with details" onClick={() => setSheet(null)} />
