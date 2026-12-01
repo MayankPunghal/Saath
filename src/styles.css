@@ -135,6 +135,9 @@ details.more { margin: 4px 0 14px; } details.more summary { cursor: pointer; fon
 .task .box i { width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--edge); display: grid; place-items: center; color: var(--on-accent); }
 .task.done .box i { background: var(--accent); border-color: var(--accent); } .task.done .tx { text-decoration: line-through; color: var(--muted); }
 .note { white-space: pre-wrap; }
+.addbar { gap: 8px; padding: 6px 10px; } .addbar input { min-height: var(--tap); min-width: 0; padding: 0 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); } .addbar .who { width: 88px; }
+.card.set { padding-bottom: 2px; } .card.set .field:last-child { margin-bottom: 12px; }
+.pw { position: relative; } .pw input { padding-right: 72px; } .pw button { position: absolute; right: 4px; top: 0; height: var(--tap); padding: 0 12px; font-weight: 700; color: var(--accent); }
 
 /* sign in */
 .auth { max-width: 380px; margin: 0 auto; padding: calc(48px + env(safe-area-inset-top)) 20px 40px; }

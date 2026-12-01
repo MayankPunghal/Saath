@@ -23,7 +23,6 @@ export function Guests() {
       <div class="chips">
         {[["all", "All"], ...RSVP.map(([v, l]) => [v, `${l} ${n(v)}`])].map(([v, l]) => <button class={f.rsvp === v ? "on" : ""} onClick={() => set({ rsvp: v })}>{l}</button>)}
         <button class={f.noRoom ? "on" : ""} onClick={() => set({ noRoom: !f.noRoom })}>No room</button>
-        {[["bride", "Bride"], ["groom", "Groom"]].map(([v, l]) => <button class={f.side === v ? "on" : ""} onClick={() => set({ side: f.side === v ? "all" : v })}>{l}</button>)}
       </div>
       {all.length === 0 ? <Empty title="No guests yet" hint="Tap + to add one, or Add many to paste a list." />
         : list.length === 0 ? <Empty title="No match" />
@@ -31,7 +30,7 @@ export function Guests() {
           <div class="row" key={g.id}>
             <button class="row grow" style={{ padding: 0, minHeight: 0, background: "none" }} onClick={() => setSheet(g)} aria-label={`Edit ${g.name}`}>
               <Avatar name={g.name} />
-              <div class="grow"><div class="name ellipsis">{g.name}</div><div class="muted small ellipsis">{[g.grp, g.side !== "both" && (g.side === "bride" ? "Bride" : "Groom"), g.count > 1 && `${g.count} people`, g.room_id && `Room ${roomName(g.room_id)}`].filter(Boolean).join(" · ")}</div></div>
+              <div class="grow"><div class="name ellipsis">{g.name}</div><div class="muted small">{[g.grp, g.count > 1 && `${g.count} people`, g.room_id && `Room ${roomName(g.room_id)}`].filter(Boolean).join(" · ")}</div></div>
             </button>
             <button class={"pill " + rsvpTone(g.rsvp)} onClick={() => save("guests", { ...g, rsvp: NEXT_RSVP[g.rsvp] })} aria-label={`${rsvpLabel(g.rsvp)}. Tap to change`}>{rsvpLabel(g.rsvp)}</button>
           </div>))}</div>}

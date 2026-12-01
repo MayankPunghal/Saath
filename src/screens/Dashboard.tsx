@@ -1,10 +1,11 @@
 import { useState } from "preact/hooks";
 import { db, events, heads, pendingOf, ready, setting } from "../store";
-import type { Event, Room } from "../types";
+import type { Room } from "../types";
 import { RoomSheet } from "../forms";
-import { Icon, daysTo, fmtTime, go, today } from "../ui";
+import { Icon, daysTo, go, today } from "../ui";
 import { gf } from "./Guests";
 import { RoomGrid } from "./Stay";
+import { Agenda } from "./Events";
 import { planView } from "./Todo";
 
 type Todo = { n: number; text: string; tone: "bad" | "warn" | ""; to: () => void };
@@ -20,34 +21,6 @@ const rangeLabel = (a: string, b: string) => {
 function Split({ parts }: { parts: [number, string][] }) {
   const total = parts.reduce((n, [v]) => n + v, 0);
   return <div class="split" aria-hidden="true">{total > 0 && parts.filter(([v]) => v > 0).map(([v, c]) => <i style={{ flex: v, background: c }} />)}</div>;
-}
-
-function Agenda({ list }: { list: Event[] }) {
-  const days = [...new Set(list.map((e) => e.date))];
-  return (
-    <div class="list agenda">
-      {days.map((day) => {
-        const d = day ? new Date(day + "T00:00:00") : null, isToday = day === today();
-        return (
-          <div class="day" key={day || "none"}>
-            <div class={"dnum" + (isToday ? " today" : "")}>{d ? <><span>{d.toLocaleDateString("en-IN", { weekday: "short" })}</span><b>{d.getDate()}</b><span>{d.toLocaleDateString("en-IN", { month: "short" })}</span></> : <span>No date</span>}</div>
-            <div class="evs">
-              {list.filter((e) => e.date === day).map((e) => {
-                const going = db.value.event_guests.filter((x) => x.event_id === e.id).length;
-                return (
-                  <button class="ev" key={e.id} onClick={() => go("/events/" + e.id)}>
-                    <div class="when">{e.start_time ? fmtTime(e.start_time) : "Time TBD"}</div>
-                    <div class="grow"><div class="name ellipsis">{e.name}</div>{(e.venue || going > 0) && <div class="muted small ellipsis">{[e.venue, going > 0 && `${going} invited`].filter(Boolean).join(" · ")}</div>}</div>
-                    <Icon n="chevron" size={20} />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
 }
 
 export function Dashboard() {

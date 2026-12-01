@@ -51,9 +51,9 @@ export function Todo() {
   };
   return (
     <>
-      <div class="list"><div class="task" style={{ gap: 8, padding: "6px 10px" }}>
-        <input class="search grow" style={{ margin: 0, minHeight: 40, padding: "0 10px" }} value={txt} onInput={(e) => setTxt(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="Add a task" aria-label="New task" />
-        <input class="search" style={{ margin: 0, minHeight: 40, padding: "0 10px", width: 84 }} value={who} onInput={(e) => setWho(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="Who" aria-label="Who does it" />
+      <div class="list"><div class="task addbar">
+        <input class="grow" value={txt} onInput={(e) => setTxt(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="Add a task" aria-label="New task" />
+        <input class="who" value={who} onInput={(e) => setWho(e.currentTarget.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="Who" aria-label="Who does it" />
         <button class="btn small" onClick={add} aria-label="Add task"><Icon n="add" size={20} /></button>
       </div></div>
       {people.length > 0 && <div class="chips">{["all", ...people].map((p) => <button class={f === p ? "on" : ""} onClick={() => setF(p)}>{p === "all" ? "Everyone" : p}</button>)}</div>}

@@ -19,17 +19,22 @@ function Install() {
 export function Settings() {
   const [theme, setT] = useState(getTheme()); const [code, setCode] = useState("");
   const [title, setTitle] = useState(setting("title")); const [date, setDate] = useState(setting("date")); const [msg, setMsg] = useState(setting("invite_msg") || DEFAULT_INVITE);
+  const put = (k: string, v: string) => { setSetting(k, v); say("Saved"); };
   return (
     <div class="page">
       <div class="top"><h1>Settings</h1></div>
 
       <div class="sect"><h2>Wedding</h2></div>
-      <Field label="Names"><input value={title} onInput={(e) => setTitle(e.currentTarget.value)} onBlur={() => setSetting("title", title.trim())} placeholder="Mayank & Riya" /></Field>
-      <Field label="Wedding day"><input type="date" value={date} onInput={(e) => { setDate(e.currentTarget.value); setSetting("date", e.currentTarget.value); }} /></Field>
+      <div class="card set">
+      <Field label="Names"><input value={title} onInput={(e) => setTitle(e.currentTarget.value)} onBlur={() => title.trim() !== setting("title") && put("title", title.trim())} placeholder="Mayank & Riya" /></Field>
+      <Field label="Wedding day"><input type="date" value={date} onInput={(e) => { setDate(e.currentTarget.value); put("date", e.currentTarget.value); }} /></Field>
+      </div>
 
       <div class="sect"><h2>WhatsApp invite</h2></div>
-      <Field label="Message"><textarea rows={4} value={msg} onInput={(e) => setMsg(e.currentTarget.value)} onBlur={() => setSetting("invite_msg", msg.trim() === DEFAULT_INVITE ? "" : msg.trim())} /></Field>
-      <p class="muted small" style={{ margin: "-6px 2px 0" }}>Fills in {"{name} {event} {when} {venue} {couple}"} for each guest.</p>
+      <div class="card set">
+      <Field label="Message"><textarea rows={4} value={msg} onInput={(e) => setMsg(e.currentTarget.value)} onBlur={() => put("invite_msg", msg.trim() === DEFAULT_INVITE ? "" : msg.trim())} /></Field>
+      <p class="muted small" style={{ margin: "-6px 2px 12px" }}>Fills in {"{name} {event} {when} {venue} {couple}"} for each guest.</p>
+      </div>
 
       <div class="sect"><h2>Appearance</h2></div>
       <Seg value={theme} options={[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]]} onChange={(v) => { setT(v); setTheme(v); }} />
