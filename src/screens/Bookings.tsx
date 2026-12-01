@@ -21,16 +21,14 @@ function BookingRow({ b, onOpen }: { b: Booking; onOpen: () => void }) {
 
 function Budget() {
   const live = db.value.bookings.filter((b) => b.status !== "cancelled");
-  const [total, setTotal] = useState(setting("budget"));
-  const budget = parseInt(total, 10) || 0, committed = live.reduce((n, b) => n + b.total, 0), paid = live.reduce((n, b) => n + paidOf(b), 0);
+  const committed = live.reduce((n, b) => n + b.total, 0), paid = live.reduce((n, b) => n + paidOf(b), 0);
   const kinds = KINDS.filter(([k]) => live.some((b) => b.kind === k) || setting("plan_" + k));
   return (
     <>
-      <label class="field"><span>Total budget ₹</span><input inputMode="numeric" value={total} onInput={(e) => setTotal(e.currentTarget.value.replace(/\D/g, ""))} onBlur={() => setSetting("budget", total)} placeholder="e.g. 2500000" /></label>
       <div class="figs">
         <div><b>{inr(committed)}</b><span>Committed</span></div>
         <div><b>{inr(paid)}</b><span>Paid</span></div>
-        <div><b style={{ color: budget && committed > budget ? "var(--bad)" : undefined }}>{budget ? inr(budget - committed) : "-"}</b><span>{budget && committed > budget ? "Over" : "Left"}</span></div>
+        <div><b>{inr(committed - paid)}</b><span>To pay</span></div>
       </div>
       <div class="sect"><h2>By type</h2></div>
       <div class="list">
