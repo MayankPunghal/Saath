@@ -1,4 +1,5 @@
 import { ComponentChildren } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { toast } from "./store";
 
@@ -59,8 +60,11 @@ export function Field({ label, children }: { label: string; children: ComponentC
 }
 
 export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ComponentChildren; footer?: ComponentChildren }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Focus the first empty text box once the slide-up settles (autoFocus is dropped during the animation).
+  useEffect(() => { const t = setTimeout(() => ref.current?.querySelector<HTMLInputElement>("input[autofocus], input:not([type]):placeholder-shown")?.focus(), 320); return () => clearTimeout(t); }, []);
   return (
-    <div class="scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div class="scrim" ref={ref} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="sheet" role="dialog" aria-label={title}>
         <div class="sheet-head"><h2>{title}</h2><button class="icon-btn" aria-label="Close" onClick={onClose}><Icon n="close" /></button></div>
         <div class="sheet-body">{children}</div>
