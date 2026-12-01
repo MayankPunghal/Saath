@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Saath">
+  <rect width="512" height="512" rx="120" fill="#5B1425"/>
+  <g fill="none" stroke-width="30">
+    <circle cx="204" cy="268" r="96" stroke="#E8B44C"/>
+    <circle cx="308" cy="268" r="96" stroke="#F6DFA0"/>
+  </g>
+  <path d="M256 126c18 26 34 40 34 62a34 34 0 0 1-68 0c0-14 8-24 16-34 4 12 10 16 14 16-4-14 0-28 4-44z" fill="#FF9A3C"/>
+  <path d="M256 160c9 12 17 19 17 30a17 17 0 0 1-34 0c0-8 5-13 9-18 2 6 5 8 8 8z" fill="#FFE08A"/>
+</svg>
