@@ -1,9 +1,10 @@
 export type Guest = { id: string; name: string; phone: string; side: "bride" | "groom" | "both"; grp: string; count: number; rsvp: "pending" | "yes" | "maybe" | "no"; diet: "veg" | "nonveg" | "jain"; room_id: string | null; notes: string };
 export type Room = { id: string; building: string; name: string; beds: number; notes: string };
 export type Event = { id: string; name: string; date: string; start_time: string; end_time: string; venue: string; expected: number; note: string };
-export type EventGuest = { id: string; event_id: string; guest_id: string };
+export type EventGuest = { id: string; event_id: string; guest_id: string; sent?: boolean };
 export type Booking = { id: string; kind: string; vendor: string; contact: string; phone: string; event_id: string | null; total: number; status: "enquiry" | "booked" | "done" | "cancelled"; due_date: string; notes: string };
 export type Payment = { id: string; booking_id: string; amount: number; paid_on: string; note: string };
 export type Task = { id: string; event_id: string; text: string; assignee: string; done: boolean };
-export type DB = { rooms: Room[]; guests: Guest[]; events: Event[]; event_guests: EventGuest[]; bookings: Booking[]; payments: Payment[]; tasks: Task[] };
+export type Setting = { id: string; value: string };
+export type DB = { settings: Setting[]; rooms: Room[]; guests: Guest[]; events: Event[]; event_guests: EventGuest[]; bookings: Booking[]; payments: Payment[]; tasks: Task[] };
 export type Table = keyof DB;

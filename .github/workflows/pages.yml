@@ -1,7 +1,8 @@
-name: Pages
-# Builds the app and publishes it to GitHub Pages (https://<user>.github.io/Saath/).
-# The build takes SUPABASE_URL and SUPABASE_ANON_KEY from repository secrets.
-# One-time setup: Settings -> Pages -> Source = "GitHub Actions".
+name: Deploy
+# On every push to main: apply supabase/setup.sql to the database FIRST (it is safe to re-run), then build and publish the app
+# to GitHub Pages. If the database step fails the site is not redeployed, so the live app never runs against an old schema.
+# Secrets: SUPABASE_DB_URL (Session pooler connection string), SUPABASE_URL, SUPABASE_ANON_KEY.
+# One-time: Settings -> Pages -> Source = "GitHub Actions".
 on:
   push:
     branches: [main]
@@ -13,11 +14,25 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply setup.sql
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$DB_URL" ]; then echo "::error::Add the SUPABASE_DB_URL repository secret."; exit 1; fi
+          case "$DB_URL" in *"[YOUR-PASSWORD]"*) echo "::error::SUPABASE_DB_URL still contains [YOUR-PASSWORD]. Put your database password in."; exit 1;; esac
+          case "$DB_URL" in *@db.*.supabase.co*) echo "::error::That is the direct connection (IPv6 only, unreachable from GitHub). Use the Session pooler string from Supabase > Connect."; exit 1;; esac
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/setup.sql
+
   deploy:
+    needs: database
     runs-on: ubuntu-latest
     environment:
       name: github-pages

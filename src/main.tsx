@@ -1,7 +1,9 @@
 import { render } from "preact";
 import "./styles.css";
 import { App } from "./app";
-import { load } from "./store";
+import { init } from "./store";
+import { applyTheme, getTheme } from "./ui";
 
-load();
+applyTheme(getTheme());
+init();
 render(<App />, document.getElementById("app")!);
