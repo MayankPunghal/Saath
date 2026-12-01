@@ -85,7 +85,7 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
   );
 }
 
-export const Toast = () => <div class="toast-host" aria-live="polite">{toast.value && <div class="toast">{toast.value}</div>}</div>;
+export const Toast = () => <div class="toast-host" role="status" aria-live="polite">{toast.value && <div class="toast">{toast.value}</div>}</div>;
 export const Fab = ({ onClick, label }: { onClick: () => void; label: string }) => <button class="fab" onClick={onClick} aria-label={label}><Icon n="add" size={26} /></button>;
 export const confirmDel = (what: string) => confirm(`Delete ${what}?`);
 
