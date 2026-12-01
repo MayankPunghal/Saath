@@ -1,57 +1,127 @@
 import { useState } from "preact/hooks";
-import { db, events, heads, paidOf, pendingOf, setting } from "../store";
-import type { Room } from "../types";
+import { db, events, heads, pendingOf, ready, setting } from "../store";
+import type { Event, Room } from "../types";
 import { RoomSheet } from "../forms";
-import { Icon, daysTo, fmtDate, go, inr, inrShort, today, when } from "../ui";
-import { EventCard } from "./Events";
+import { Icon, daysTo, fmtTime, go, today } from "../ui";
 import { gf } from "./Guests";
-import { planView } from "./Todo";
 import { RoomGrid } from "./Stay";
+import { planView } from "./Todo";
 
-type Todo = { n: number | string; text: string; to: () => void };
+type Todo = { n: number; text: string; tone: "bad" | "warn" | ""; to: () => void };
+
+const rangeLabel = (a: string, b: string) => {
+  const d = (s: string) => new Date(s + "T00:00:00");
+  const m = (s: string) => d(s).toLocaleDateString("en-IN", { month: "short" });
+  if (a === b) return d(a).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return m(a) === m(b) ? `${d(a).getDate()} – ${d(b).getDate()} ${m(b)} ${d(b).getFullYear()}` : `${d(a).getDate()} ${m(a)} – ${d(b).getDate()} ${m(b)} ${d(b).getFullYear()}`;
+};
+
+/** Segmented bar: each segment is a share of the whole; the counts beside it carry the meaning, not the colour. */
+function Split({ parts }: { parts: [number, string][] }) {
+  const total = parts.reduce((n, [v]) => n + v, 0);
+  return <div class="split" aria-hidden="true">{total > 0 && parts.filter(([v]) => v > 0).map(([v, c]) => <i style={{ flex: v, background: c }} />)}</div>;
+}
+
+function Agenda({ list }: { list: Event[] }) {
+  const days = [...new Set(list.map((e) => e.date))];
+  return (
+    <div class="list agenda">
+      {days.map((day) => {
+        const d = day ? new Date(day + "T00:00:00") : null, isToday = day === today();
+        return (
+          <div class="day" key={day || "none"}>
+            <div class={"dnum" + (isToday ? " today" : "")}>{d ? <><span>{d.toLocaleDateString("en-IN", { weekday: "short" })}</span><b>{d.getDate()}</b><span>{d.toLocaleDateString("en-IN", { month: "short" })}</span></> : <span>No date</span>}</div>
+            <div class="evs">
+              {list.filter((e) => e.date === day).map((e) => {
+                const going = db.value.event_guests.filter((x) => x.event_id === e.id).length;
+                return (
+                  <button class="ev" key={e.id} onClick={() => go("/events/" + e.id)}>
+                    <div class="when">{e.start_time ? fmtTime(e.start_time) : "Time TBD"}</div>
+                    <div class="grow"><div class="name ellipsis">{e.name}</div>{(e.venue || going > 0) && <div class="muted small ellipsis">{[e.venue, going > 0 && `${going} invited`].filter(Boolean).join(" · ")}</div>}</div>
+                    <Icon n="chevron" size={20} />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export function Dashboard() {
   const [room, setRoom] = useState<Room | undefined>();
   const { guests: gs, rooms, bookings, tasks, event_guests } = db.value;
-  const upcoming = events.value.filter((e) => !e.date || e.date >= today());
-  const wedding = setting("date"), next = upcoming.find((e) => e.date);
-  const target = wedding && daysTo(wedding) >= 0 ? { date: wedding, name: "the wedding" } : next ? { date: next.date, name: next.name } : null;
+  const now = today();
+  const upcoming = events.value.filter((e) => !e.date || e.date >= now);
+  const dated = upcoming.filter((e) => e.date);
+  const wedding = setting("date"), next = dated[0];
+  const target = wedding && daysTo(wedding) >= 0 ? wedding : next?.date;
+  const span = dated.length ? rangeLabel(dated[0].date, dated[dated.length - 1].date) : "";
 
+  // Needs attention, most urgent first.
   const waiting = gs.filter((g) => g.rsvp === "pending");
   const noRoom = rooms.length ? gs.filter((g) => g.rsvp === "yes" && !g.room_id) : [];
   const weekOut = new Date(Date.now() + 7 * 864e5).toLocaleDateString("en-CA");
-  const dueSoon = bookings.filter((b) => pendingOf(b) > 0 && b.due_date && b.due_date <= weekOut);
-  const unsent = upcoming.map((e) => ({ e, n: event_guests.filter((x) => x.event_id === e.id && !x.sent && db.value.guests.find((g) => g.id === x.guest_id)?.phone).length })).filter((x) => x.n > 0);
-  const openTasks = tasks.filter((t) => !t.done);
-  const lateTasks = openTasks.filter((t) => t.due_date && t.due_date < today());
+  const owing = bookings.filter((b) => pendingOf(b) > 0 && b.due_date);
+  const late = owing.filter((b) => b.due_date < now), soon = owing.filter((b) => b.due_date >= now && b.due_date <= weekOut);
+  const open = tasks.filter((t) => !t.done), lateTasks = open.filter((t) => t.due_date && t.due_date < now);
+  const unsent = upcoming.map((e) => ({ e, n: event_guests.filter((x) => x.event_id === e.id && !x.sent && gs.find((g) => g.id === x.guest_id)?.phone).length })).filter((x) => x.n > 0);
+  const toTasks = () => { planView.value = "todo"; go("/events"); };
   const todos: Todo[] = [
-    waiting.length && { n: waiting.length, text: "haven't replied", to: () => { gf.value = { rsvp: "pending", side: "all", noRoom: false }; go("/guests"); } },
-    noRoom.length && { n: noRoom.length, text: "confirmed, no room yet", to: () => { gf.value = { rsvp: "yes", side: "all", noRoom: true }; go("/guests"); } },
-    dueSoon.length && { n: dueSoon.length, text: `payments due by ${fmtDate(weekOut)} · ${inr(dueSoon.reduce((n, b) => n + pendingOf(b), 0))}`, to: () => go("/bookings") },
-    ...unsent.slice(0, 2).map(({ e, n }) => ({ n, text: `invites to send for ${e.name}`, to: () => go("/events/" + e.id) })),
-    openTasks.length && { n: openTasks.length, text: lateTasks.length ? `tasks open, ${lateTasks.length} overdue` : "tasks open", to: () => { planView.value = "todo"; go("/events"); } },
+    late.length && { n: late.length, tone: "bad", text: late.length === 1 ? "payment overdue" : "payments overdue", to: () => go("/bookings") },
+    lateTasks.length && { n: lateTasks.length, tone: "bad", text: lateTasks.length === 1 ? "task overdue" : "tasks overdue", to: toTasks },
+    soon.length && { n: soon.length, tone: "warn", text: soon.length === 1 ? "payment due this week" : "payments due this week", to: () => go("/bookings") },
+    ...unsent.slice(0, 2).map(({ e, n }) => ({ n, tone: "" as const, text: `invites to send for ${e.name}`, to: () => go("/events/" + e.id) })),
+    waiting.length && { n: waiting.length, tone: "", text: waiting.length === 1 ? "guest hasn't replied" : "guests haven't replied", to: () => { gf.value = { rsvp: "pending", side: "all", noRoom: false }; go("/guests"); } },
+    noRoom.length && { n: noRoom.length, tone: "", text: "confirmed, no room yet", to: () => { gf.value = { rsvp: "yes", side: "all", noRoom: true }; go("/guests"); } },
+    open.length - lateTasks.length > 0 && { n: open.length - lateTasks.length, tone: "", text: "tasks to do", to: toTasks },
   ].filter(Boolean) as Todo[];
 
-  const live = bookings.filter((b) => b.status !== "cancelled");
+  const by = (r: string) => heads(gs.filter((g) => g.rsvp === r));
   const beds = rooms.reduce((n, r) => n + r.beds, 0), used = heads(gs.filter((g) => g.room_id));
+  const fresh = ready.value && gs.length === 0 && events.value.length === 0;
+
+  if (!ready.value) return <div class="page" aria-busy="true"><div class="skel" style={{ width: "60%", height: 30 }} /><div class="skel" style={{ width: "40%", height: 16, margin: "10px 0 28px" }} /><div class="skel" style={{ height: 150 }} /><div class="skel" style={{ height: 200, marginTop: 16 }} /></div>;
   return (
     <div class="page">
-      <div class="top"><div class="grow"><h1>{setting("title") || "Saath"}</h1>{target && <div class="sub">{target.date === today() ? "Today is " : `${daysTo(target.date)} days to `}{target.name} · {fmtDate(target.date)}</div>}</div></div>
+      <header class="hd">
+        <h1>{setting("title") || "Saath"}</h1>
+        {target && <p class="count"><b>{target === now ? "Today is the day" : daysTo(target) === 1 ? "Tomorrow" : `${daysTo(target)} days to go`}</b>{span && <span> · {span}</span>}</p>}
+      </header>
 
-      <div class="figs" style={{ marginBottom: 8 }}>
-        <button onClick={() => go("/guests")}><b>{heads(gs.filter((g) => g.rsvp === "yes"))}<span style={{ fontWeight: 600 }}>/{heads(gs.filter((g) => g.rsvp !== "no"))}</span></b><span>Coming</span></button>
-        <button onClick={() => go("/stay")}><b>{used}<span style={{ fontWeight: 600 }}>/{beds}</span></b><span>Beds</span></button>
-        <button onClick={() => go("/bookings")}><b>{inrShort(live.reduce((n, b) => n + paidOf(b), 0))}<span style={{ fontWeight: 600 }}>/{inrShort(live.reduce((n, b) => n + b.total, 0))}</span></b><span>Paid</span></button>
-      </div>
+      {fresh ? (
+        <div class="list">
+          {[["Add your guests", "/guests", "people"], ["Add the events", "/events", "event"], ["Add rooms for guests to stay", "/stay", "bed"]].map(([t, to, ic]) => <button class="row" onClick={() => go(to)}><Icon n={ic} /><span class="grow name">{t}</span><Icon n="chevron" size={20} /></button>)}
+        </div>
+      ) : <>
+        <div class="sect"><h2>Needs attention</h2></div>
+        {todos.length === 0 ? <div class="list"><div class="row muted"><Icon n="check" />All caught up</div></div> :
+          <div class="list">{todos.slice(0, 6).map((t) => <button class="row todo" onClick={t.to}><span class={"n " + t.tone}>{t.n}</span><span class="grow">{t.text}</span><Icon n="chevron" size={20} /></button>)}</div>}
 
-      <div class="sect"><h2>To do</h2></div>
-      {todos.length === 0 ? <div class="list"><div class="row muted">All caught up.</div></div> :
-        <div class="list">{todos.map((t) => <button class="row todo" onClick={t.to}><span class="n">{t.n}</span><span class="grow">{t.text}</span><Icon n="chevron" size={20} /></button>)}</div>}
+        {upcoming.length > 0 && <><div class="sect"><h2>Schedule</h2><button class="link" onClick={() => go("/events")}>All events</button></div><Agenda list={upcoming} /></>}
 
-      {rooms.length > 0 && <><div class="sect"><h2>Rooms</h2><button class="link" onClick={() => go("/stay")}>Manage</button></div><RoomGrid onPick={setRoom} /></>}
+        <div class="sect"><h2>Progress</h2></div>
+        <div class="list">
+          <button class="row prog" onClick={() => go("/guests")}>
+            <div class="grow">
+              <div class="line"><span class="name">Guests</span><span class="muted small">{by("yes")} of {heads(gs.filter((g) => g.rsvp !== "no"))} coming</span></div>
+              <Split parts={[[by("yes"), "var(--ok)"], [by("maybe"), "var(--gold)"], [by("pending"), "var(--line)"]]} />
+              <div class="muted small">{by("yes")} coming · {by("maybe")} maybe · {by("pending")} waiting{by("no") > 0 && ` · ${by("no")} no`}</div>
+            </div>
+          </button>
+          {rooms.length > 0 && <button class="row prog" onClick={() => go("/stay")}>
+            <div class="grow">
+              <div class="line"><span class="name">Rooms</span><span class="muted small">{used} of {beds} beds</span></div>
+              <Split parts={[[used, "var(--accent)"], [Math.max(0, beds - used), "var(--line)"]]} />
+              <div class="muted small">{rooms.filter((r) => !gs.some((g) => g.room_id === r.id)).length} of {rooms.length} rooms empty</div>
+            </div>
+          </button>}
+        </div>
 
-      {upcoming.length > 0 && <><div class="sect"><h2>Next up</h2><button class="link" onClick={() => go("/events")}>All</button></div>{upcoming.slice(0, 2).map((e) => <EventCard key={e.id} e={e} />)}</>}
-      {gs.length === 0 && events.value.length === 0 && <div class="empty"><b>Start with your guests</b>Add guests, events and rooms from the tabs below.</div>}
+        {rooms.length > 0 && <><div class="sect"><h2>Stay</h2><button class="link" onClick={() => go("/stay")}>Manage</button></div><RoomGrid onPick={setRoom} /></>}
+      </>}
       {room && <RoomSheet room={db.value.rooms.find((r) => r.id === room.id) ?? room} onClose={() => setRoom(undefined)} />}
     </div>
   );

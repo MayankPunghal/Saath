@@ -23,6 +23,8 @@ export const say = (m: string) => { toast.value = m; clearTimeout(tt); tt = wind
 const sb: SupabaseClient | null = cloud ? createClient(SB_URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "saath-auth" } }) : null;
 export const session = signal<{ username: string } | null>(null);
 export const booting = signal(cloud);
+/** False until the first pull from Supabase finishes, so screens can show a skeleton instead of a false empty state. */
+export const ready = signal(!cloud);
 let ch: RealtimeChannel | null = null;
 const emailOf = (u: string) => u.trim().toLowerCase() + "@saath.app";
 export const validUser = (u: string) => /^[a-z0-9._-]{3,24}$/.test(u.trim().toLowerCase());
@@ -33,7 +35,7 @@ async function pull(t: Table) {
   db.value = { ...db.value, [t]: data }; persist();
 }
 async function start() {
-  await Promise.all(TABLES.map(pull));
+  await Promise.all(TABLES.map(pull)); ready.value = true;
   ch?.unsubscribe();
   ch = sb!.channel("saath").on("postgres_changes", { event: "*", schema: "public" }, (p) => pull(p.table as Table)).subscribe();
 }
@@ -42,7 +44,7 @@ export function init() {
   sb.auth.onAuthStateChange((ev, s) => {
     session.value = s ? { username: (s.user.email ?? "").split("@")[0] } : null; booting.value = false;
     if (s && (ev === "INITIAL_SESSION" || ev === "SIGNED_IN")) setTimeout(start, 0);
-    if (!s) { ch?.unsubscribe(); ch = null; db.value = empty(); persist(); }
+    if (!s) { ready.value = false; ch?.unsubscribe(); ch = null; db.value = empty(); persist(); }
   });
 }
 export async function signIn(u: string, p: string) {
