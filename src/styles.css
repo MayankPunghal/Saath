@@ -170,7 +170,7 @@ details.more { margin: 4px 0 14px; } details.more summary { cursor: pointer; fon
 .contact { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; } .contact input { min-height: var(--tap); min-width: 0; padding: 0 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); } .contact .tel { width: 124px; flex: none; }
 
 /* Dashboard */
-.card.next { cursor: pointer; border-left: 4px solid var(--accent); padding: 14px 16px 16px; margin-top: 14px; }
+.card.next { cursor: pointer; padding: 14px 16px 16px; margin-top: 14px; }
 .card.next h3 { font-size: 20px; margin: 2px 0 4px; }
 .card.next .small { margin-top: 8px; font-weight: 600; }
 .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
