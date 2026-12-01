@@ -1,8 +1,8 @@
 import { useState } from "preact/hooks";
-import { db, paidOf, pendingOf, setSetting, setting } from "../store";
+import { db, pendingOf } from "../store";
 import type { Booking } from "../types";
-import { BookingSheet, KINDS, kindName } from "../forms";
-import { Empty, Fab, Icon, Pill, Progress, Seg, fmtDate, inr, when } from "../ui";
+import { BookingSheet, kindName } from "../forms";
+import { Empty, Fab, Pill, fmtDate, inr, when } from "../ui";
 
 function BookingRow({ b, onOpen }: { b: Booking; onOpen: () => void }) {
   const pend = pendingOf(b), ev = db.value.events.find((x) => x.id === b.event_id);
@@ -19,54 +19,18 @@ function BookingRow({ b, onOpen }: { b: Booking; onOpen: () => void }) {
   );
 }
 
-function Budget() {
-  const live = db.value.bookings.filter((b) => b.status !== "cancelled");
-  const committed = live.reduce((n, b) => n + b.total, 0), paid = live.reduce((n, b) => n + paidOf(b), 0);
-  const kinds = KINDS.filter(([k]) => live.some((b) => b.kind === k) || setting("plan_" + k));
-  return (
-    <>
-      <div class="figs">
-        <div><b>{inr(committed)}</b><span>Committed</span></div>
-        <div><b>{inr(paid)}</b><span>Paid</span></div>
-        <div><b>{inr(committed - paid)}</b><span>To pay</span></div>
-      </div>
-      <div class="sect"><h2>By type</h2></div>
-      <div class="list">
-        {kinds.length === 0 && <div class="row muted">Add bookings to see spending by type.</div>}
-        {kinds.map(([k, label]) => {
-          const c = live.filter((b) => b.kind === k).reduce((n, b) => n + b.total, 0), plan = parseInt(setting("plan_" + k), 10) || 0;
-          return (
-            <div class="row" key={k} style={{ flexDirection: "column", alignItems: "stretch", gap: 6 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
-                <b>{label}</b>
-                <span class="small" style={{ color: plan && c > plan ? "var(--bad)" : "var(--muted)" }}>{inr(c)} of</span>
-              </div>
-              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                <div class="grow"><Progress value={c} max={plan || c} /></div>
-                <input class="search" style={{ margin: 0, width: 110, minHeight: 38, padding: "0 10px" }} inputMode="numeric" defaultValue={plan || ""} placeholder="Plan ₹" aria-label={`${label} planned amount`} onBlur={(e) => setSetting("plan_" + k, e.currentTarget.value.replace(/\D/g, ""))} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
 export function Bookings() {
-  const [view, setView] = useState<"list" | "budget">("list"); const [f, setF] = useState("all");
+  const [f, setF] = useState("all");
   const [sheet, setSheet] = useState<Booking | null | undefined>(undefined);
   const list = [...db.value.bookings].filter((b) => f === "all" || (f === "due" ? pendingOf(b) > 0 : b.status === f))
     .sort((a, b) => (a.due_date || "9").localeCompare(b.due_date || "9"));
+  const due = db.value.bookings.reduce((n, b) => n + pendingOf(b), 0);
   return (
     <div class="page">
-      <div class="top"><h1>Bookings</h1></div>
-      <div style={{ marginBottom: 14 }}><Seg value={view} options={[["list", "Vendors"], ["budget", "Budget"]]} onChange={setView} /></div>
-      {view === "budget" ? <Budget /> : <>
-        <div class="chips">{[["all", "All"], ["due", "Payment due"], ["enquiry", "Enquiry"], ["booked", "Booked"], ["done", "Done"]].map(([v, l]) => <button class={f === v ? "on" : ""} onClick={() => setF(v)}>{l}</button>)}</div>
-        {list.length === 0 ? <Empty title="No bookings" hint="Tap + to add a venue, caterer, decorator…" /> : <div class="list">{list.map((b) => <BookingRow key={b.id} b={b} onOpen={() => setSheet(b)} />)}</div>}
-        <Fab label="Add booking" onClick={() => setSheet(null)} />
-      </>}
+      <div class="top"><div class="grow"><h1>Bookings</h1>{due > 0 && <div class="sub">{inr(due)} still to pay</div>}</div></div>
+      <div class="chips">{[["all", "All"], ["due", "Payment due"], ["enquiry", "Enquiry"], ["booked", "Booked"], ["done", "Done"]].map(([v, l]) => <button class={f === v ? "on" : ""} onClick={() => setF(v)}>{l}</button>)}</div>
+      {list.length === 0 ? <Empty title="No bookings" hint="Tap + to add a venue, caterer, decorator…" /> : <div class="list">{list.map((b) => <BookingRow key={b.id} b={b} onOpen={() => setSheet(b)} />)}</div>}
+      <Fab label="Add booking" onClick={() => setSheet(null)} />
       {sheet !== undefined && <BookingSheet booking={sheet ?? undefined} onClose={() => setSheet(undefined)} />}
     </div>
   );

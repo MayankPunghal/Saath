@@ -28,6 +28,7 @@ create table if not exists bookings (
   event_id uuid references events(id) on delete set null,
   total int not null default 0, status text not null default 'booked', -- enquiry | booked | done | cancelled
   due_date text not null default '', notes text not null default '', created_at timestamptz default now());
+alter table bookings add column if not exists contacts jsonb not null default '[]'::jsonb;  -- [{name, phone}, ...]
 create table if not exists payments (
   id uuid primary key, booking_id uuid not null references bookings(id) on delete cascade,
   amount int not null, paid_on text not null default '', note text not null default '');

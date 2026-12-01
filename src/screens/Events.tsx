@@ -74,7 +74,7 @@ export function EventDetail({ id }: { id: string }) {
       </div>
 
       <div class="sect"><h2>Bookings</h2><button class="link" onClick={() => setBk(null)}>Add</button></div>
-      {db.value.bookings.filter((b) => b.event_id === id).length === 0 ? <Empty title="No bookings" /> : <div class="list">{db.value.bookings.filter((b) => b.event_id === id).map((b) => <button class="row" key={b.id} onClick={() => setBk(b)}><div class="grow"><div class="name">{b.vendor}</div><div class="muted small">{kindName(b.kind)}{b.phone && ` · ${b.phone}`}</div></div>{b.total > 0 && <Pill tone={pendingOf(b) ? "warn" : "ok"}>{pendingOf(b) ? inr(pendingOf(b)) + " due" : "Paid"}</Pill>}</button>)}</div>}
+      {db.value.bookings.filter((b) => b.event_id === id).length === 0 ? <Empty title="No bookings" /> : <div class="list">{db.value.bookings.filter((b) => b.event_id === id).map((b) => <button class="row" key={b.id} onClick={() => setBk(b)}><div class="grow"><div class="name">{b.vendor}</div><div class="muted small">{kindName(b.kind)}{b.phone && ` · ${b.phone}`}{(b.contacts?.length ?? 0) > 1 && ` +${b.contacts!.length - 1}`}</div></div>{b.total > 0 && <Pill tone={pendingOf(b) ? "warn" : "ok"}>{pendingOf(b) ? inr(pendingOf(b)) + " due" : "Paid"}</Pill>}</button>)}</div>}
       {m.total > 0 && <div class="muted small" style={{ margin: "-4px 2px 0" }}>{inr(m.paid)} paid of {inr(m.total)}<Progress value={m.paid} max={m.total} /></div>}
 
       <div class="sect"><h2>Invited {inv.length > 0 && `· ${sent}/${inv.length} sent`}</h2><button class="link" onClick={inviteAll}>Invite everyone</button></div>

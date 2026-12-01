@@ -1,7 +1,7 @@
 // Bottom-sheet editors for every record type.
 import { useState } from "preact/hooks";
 import { db, heads, occupants, paidOf, remove, save, uid, waUrl } from "./store";
-import type { Booking, Event, Guest, Room } from "./types";
+import type { Booking, Contact as Person, Event, Guest, Room } from "./types";
 import { Avatar, Field, Icon, Pill, Seg, Sheet, confirmDel, inr, today } from "./ui";
 
 const num = (v: string) => Math.max(0, parseInt(v.replace(/\D/g, ""), 10) || 0);
@@ -111,7 +111,7 @@ export function EventSheet({ event, onClose }: { event?: Event; onClose: () => v
       {event && <button class="btn danger" aria-label="Delete event" onClick={() => confirmDel(e.name) && (remove("events", e.id), onClose(), location.hash.endsWith(e.id) && (location.hash = "/events"))}><Icon n="trash" /></button>}
       <button class="btn wide" onClick={async () => { if (!e.name.trim()) return; await save("events", { ...e, name: e.name.trim() }); onClose(); }}>Save</button></>}>
       <Field label="Event"><input list="evn" value={e.name} onInput={(x) => set("name", x.currentTarget.value)} placeholder="Haldi, Sangeet, Wedding…" />
-        <datalist id="evn">{["Roka", "Mehendi", "Haldi", "Sangeet", "Baraat", "Wedding", "Reception", "Cocktail"].map((x) => <option value={x} />)}</datalist></Field>
+        <datalist id="evn">{["Haldi", "Mehendi", "Sangeet", "Bhaat", "Lagan", "Mael", "Nikasi", "Wedding", "Reception"].map((x) => <option value={x} />)}</datalist></Field>
       <Field label="Date"><input type="date" value={e.date} onInput={(x) => set("date", x.currentTarget.value)} /></Field>
       <div class="two">
         <Field label="Start"><input type="time" value={e.start_time} onInput={(x) => set("start_time", x.currentTarget.value)} /></Field>
@@ -130,23 +130,29 @@ export const kindName = (k: string) => KINDS.find(([v]) => v === k)?.[1] ?? "Oth
 export function BookingSheet({ booking, eventId, onClose }: { booking?: Booking; eventId?: string; onClose: () => void }) {
   const [b, set] = useDraft<Booking>(booking ?? { id: uid(), kind: "venue", vendor: "", contact: "", phone: "", event_id: eventId ?? null, total: 0, status: "booked", due_date: "", notes: "" });
   const [amt, setAmt] = useState("");
+  const [people, setPeople] = useState<Person[]>(() => booking?.contacts?.length ? booking.contacts : booking && (booking.contact || booking.phone) ? [{ name: booking.contact, phone: booking.phone }] : [{ name: "", phone: "" }]);
+  const editPerson = (i: number, k: keyof Person, v: string) => setPeople((p) => p.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const pays = db.value.payments.filter((p) => p.booking_id === b.id);
   const paid = booking ? paidOf(b) : 0;
   const addPay = async () => { const a = num(amt); if (!a || !booking) return; await save("payments", { id: uid(), booking_id: b.id, amount: a, paid_on: today(), note: "" }); setAmt(""); };
   return (
     <Sheet title={booking ? b.vendor || "Booking" : "New booking"} onClose={onClose} footer={<>
       {booking && <button class="btn danger" aria-label="Delete booking" onClick={() => confirmDel(b.vendor) && (remove("bookings", b.id), onClose())}><Icon n="trash" /></button>}
-      <button class="btn wide" onClick={async () => { if (!b.vendor.trim()) return; await save("bookings", { ...b, vendor: b.vendor.trim() }); onClose(); }}>Save</button></>}>
+      <button class="btn wide" onClick={async () => { if (!b.vendor.trim()) return; const c = people.filter((p) => p.name.trim() || p.phone.trim()); await save("bookings", { ...b, vendor: b.vendor.trim(), contacts: c, contact: c[0]?.name ?? "", phone: c[0]?.phone ?? "" }); onClose(); }}>Save</button></>}>
       <Field label="Vendor"><input value={b.vendor} onInput={(e) => set("vendor", e.currentTarget.value)} placeholder="Royal Caterers" /></Field>
       <div class="two">
         <Field label="Type"><select value={b.kind} onChange={(e) => set("kind", e.currentTarget.value)}>{KINDS.map(([v, l]) => <option value={v}>{l}</option>)}</select></Field>
         <Field label="Event"><select value={b.event_id ?? ""} onChange={(e) => set("event_id", e.currentTarget.value || null)}><option value="">Whole wedding</option>{db.value.events.map((x) => <option value={x.id}>{x.name}</option>)}</select></Field>
       </div>
-      <div class="two">
-        <Field label="Contact"><input value={b.contact} onInput={(e) => set("contact", e.currentTarget.value)} /></Field>
-        <Field label="Phone"><input type="tel" inputMode="tel" value={b.phone} onInput={(e) => set("phone", e.currentTarget.value)} /></Field>
-      </div>
-      <Contact phone={b.phone} />
+      <div class="sect"><h2>People to call</h2><button class="link" onClick={() => setPeople((p) => [...p, { name: "", phone: "" }])}>Add</button></div>
+      {people.map((p, i) => (
+        <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 8 }} key={i}>
+          <input class="search grow" style={{ margin: 0, padding: "0 10px" }} value={p.name} onInput={(e) => editPerson(i, "name", e.currentTarget.value)} placeholder="Name" aria-label="Contact name" />
+          <input class="search" style={{ margin: 0, padding: "0 10px", width: 128 }} type="tel" inputMode="tel" value={p.phone} onInput={(e) => editPerson(i, "phone", e.currentTarget.value)} placeholder="Phone" aria-label="Contact phone" />
+          {p.phone ? <a class="icon-btn" href={"tel:" + p.phone} aria-label={"Call " + (p.name || p.phone)}><Icon n="phone" size={20} /></a> : null}
+          {p.phone ? <a class="icon-btn" href={waUrl(p.phone)} target="_blank" rel="noopener" aria-label={"WhatsApp " + (p.name || p.phone)}><Icon n="send" size={20} /></a> : null}
+          {people.length > 1 ? <button class="icon-btn" aria-label="Remove contact" onClick={() => setPeople((x) => x.filter((_, j) => j !== i))}><Icon n="close" size={18} /></button> : null}
+        </div>))}
       <Field label="Status"><Seg value={b.status} options={[["enquiry", "Enquiry"], ["booked", "Booked"], ["done", "Done"], ["cancelled", "Cancelled"]]} onChange={(v) => set("status", v)} /></Field>
       <div class="two">
         <Field label="Total ₹"><input inputMode="numeric" value={b.total || ""} onInput={(e) => set("total", num(e.currentTarget.value))} /></Field>
