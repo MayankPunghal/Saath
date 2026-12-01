@@ -24,7 +24,7 @@ export function Settings() {
       <div class="top"><h1>Settings</h1></div>
 
       <div class="sect"><h2>Wedding</h2></div>
-      <Field label="Names"><input value={title} onInput={(e) => setTitle(e.currentTarget.value)} onBlur={() => setSetting("title", title.trim())} placeholder="Aman & Riya" /></Field>
+      <Field label="Names"><input value={title} onInput={(e) => setTitle(e.currentTarget.value)} onBlur={() => setSetting("title", title.trim())} placeholder="Mayank & Riya" /></Field>
       <Field label="Wedding day"><input type="date" value={date} onInput={(e) => { setDate(e.currentTarget.value); setSetting("date", e.currentTarget.value); }} /></Field>
 
       <div class="sect"><h2>WhatsApp invite</h2></div>
